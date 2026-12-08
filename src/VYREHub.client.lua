@@ -966,7 +966,7 @@ local pages = {
                 oldFlightCameraType, oldFlightCameraSubject = nil, nil
             end
 
-            local function gameFlightTo(root, humanoid, destination, token)
+            local function gameFlightTo(root, humanoid, destination, token, routePoints)
                 local function alive()
                     return token == travelToken and mainEnabled and player.Character == root.Parent
                         and humanoid.Health > 0 and root.Parent ~= nil
@@ -1013,7 +1013,13 @@ local pages = {
                 if flightHeld then sendFlightKey(Enum.KeyCode.W, true) end
                 if UserInputService.TouchEnabled then setFlightStick(true) end
 
-                local initial = destination - root.Position
+                local points = {}
+                for _, point in ipairs(routePoints or {}) do
+                    table.insert(points, point)
+                end
+                table.insert(points, destination)
+                local currentTarget = points[1]
+                local initial = currentTarget - root.Position
                 local targetAim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
                 local aim = Vector3.new(0, 1, 0)
                 local liftUntil = os.clock() + 1.7
@@ -1022,7 +1028,7 @@ local pages = {
                 RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Camera.Value + 1, function(dt)
                     if not alive() then return end
                     if os.clock() >= liftUntil then
-                        local delta = destination - root.Position
+                        local delta = currentTarget - root.Position
                         if delta.Magnitude > 0.1 then targetAim = delta.Unit end
                         aim = aim:Lerp(targetAim, math.min(1, dt * 7))
                     end
@@ -1030,23 +1036,28 @@ local pages = {
                     local cameraPosition = root.Position - aim * 16 + Vector3.new(0, 3, 0)
                     cam.CFrame = CFrame.lookAt(cameraPosition, cameraPosition + aim)
                 end)
-                -- Hold the game's real flight input while looking upward for 1.7 seconds.
+                -- Actual in-game flight: climb for 1.7s, then visit every configured
+                -- entrance/intermediate point in order before reaching the farm position.
                 while alive() and os.clock() < liftUntil do
                     RunService.Heartbeat:Wait()
                 end
 
-                while alive() do
-                    local distance = (destination - root.Position).Magnitude
-                    if distance <= 4 then break end
-                    if distance < bestDistance - 3 then
-                        bestDistance, progressAt = distance, os.clock()
-                    elseif os.clock() - progressAt > 7 then
-                        restore()
-                        return false, "Flight stalled. Check that the game's flight controls are responding."
+                for pointIndex, point in ipairs(points) do
+                    currentTarget = point
+                    bestDistance, progressAt = math.huge, os.clock()
+                    while alive() do
+                        local distance = (point - root.Position).Magnitude
+                        if distance <= (pointIndex == #points and 4 or 7) then break end
+                        if distance < bestDistance - 3 then
+                            bestDistance, progressAt = distance, os.clock()
+                        elseif os.clock() - progressAt > 9 then
+                            restore()
+                            return false, "Flight stalled before navigation waypoint " .. pointIndex .. "."
+                        end
+                        RunService.Heartbeat:Wait()
                     end
-                    RunService.Heartbeat:Wait()
+                    if not alive() then restore(); return false, "cancelled" end
                 end
-                if not alive() then restore(); return false, "cancelled" end
 
                 local remaining = (destination - root.Position).Magnitude
                 if remaining > 4 and remaining <= 35 then
@@ -1103,12 +1114,38 @@ local pages = {
                 farmStatus.Text = "Main Farm: travelling to " .. target[1] .. "..."
                 task.spawn(function()
                     local destination = target[2]
+                    local routePoints = {}
+                    if selectedMain == "PSY" then
+                        -- PSY portal/entry approach must be visited before its training pad.
+                        routePoints = {Vector3.new(-2302, 5561, -424)}
+                    elseif selectedMain == "BT" then
+                        if target[1] == "100 BT" then
+                            -- User-defined 100 BT entrance, then the inside staging point.
+                            routePoints = {
+                                Vector3.new(409, 249, -430),
+                                Vector3.new(367, 249, -434),
+                            }
+                        elseif target[1] == "100K BT" then
+                            -- Approach the 100K BT entrance before entering the training pad.
+                            routePoints = {Vector3.new(1560, 254, 2226)}
+                        elseif target[1] == "1B BT" then
+                            routePoints = {
+                                Vector3.new(-238, 291, 927),
+                                Vector3.new(-246, 291, 962),
+                            }
+                        elseif target[1] == "100B BT" or target[1] == "10T BT" then
+                            routePoints = {
+                                Vector3.new(-264, 287, 980),
+                                Vector3.new(-246, 291, 962),
+                            }
+                        end
+                    end
                     local characterNow = player.Character
                     local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
                     local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
                     if not rootNow or not humanoid then farmStatus.Text = "Main Farm: character unavailable."; return end
                     farmStatus.Text = "Main Farm: activating game flight, climbing, then locking onto destination..."
-                    local arrived, reason = gameFlightTo(rootNow, humanoid, destination, token)
+                    local arrived, reason = gameFlightTo(rootNow, humanoid, destination, token, routePoints)
                     activeTravelTween = nil
                     if token ~= travelToken or not mainEnabled then releaseFlightInput(); return end
                     if not arrived then farmStatus.Text = "Main Farm: " .. (reason or "travel stopped."); return end
