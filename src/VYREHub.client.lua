@@ -7,6 +7,8 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -280,6 +282,31 @@ local function sectionCard(title, description)
     }, card)
 end
 
+local function infoCard(title, rows)
+    local card = create("Frame", { Size = UDim2.new(1, -4, 0, 42 + (#rows * 23)), BackgroundColor3 = COLORS.Panel, BorderSizePixel = 0 }, pageBody)
+    corner(card, 10)
+    stroke(card, COLORS.Stroke, 0.35)
+    create("TextLabel", { Position = UDim2.fromOffset(15, 10), Size = UDim2.new(1, -30, 0, 18), BackgroundTransparency = 1, Text = title, TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, card)
+    for index, item in ipairs(rows) do
+        local line = create("Frame", { Position = UDim2.fromOffset(15, 34 + ((index - 1) * 23)), Size = UDim2.new(1, -30, 0, 20), BackgroundTransparency = 1 }, card)
+        create("TextLabel", { Size = UDim2.new(0.38, 0, 1, 0), BackgroundTransparency = 1, Text = item[1], TextColor3 = COLORS.Muted, Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left }, line)
+        create("TextLabel", { Position = UDim2.new(0.38, 0, 0, 0), Size = UDim2.new(0.62, 0, 1, 0), BackgroundTransparency = 1, Text = tostring(item[2]), TextColor3 = COLORS.Text, Font = Enum.Font.GothamSemibold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd }, line)
+    end
+end
+
+local function discordCard()
+    local card = create("Frame", { Size = UDim2.new(1, -4, 0, 78), BackgroundColor3 = COLORS.Panel, BorderSizePixel = 0 }, pageBody)
+    corner(card, 10)
+    stroke(card, COLORS.Stroke, 0.35)
+    create("TextLabel", { Position = UDim2.fromOffset(15, 10), Size = UDim2.new(1, -150, 0, 18), BackgroundTransparency = 1, Text = "JOIN THE DISCORD", TextColor3 = COLORS.Text, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, card)
+    create("TextLabel", { Position = UDim2.fromOffset(15, 32), Size = UDim2.new(1, -150, 0, 28), BackgroundTransparency = 1, Text = "News, updates, support and community.", TextColor3 = COLORS.Muted, Font = Enum.Font.Gotham, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, card)
+    local join = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -13, 0.5, 0), Size = UDim2.fromOffset(112, 32), BackgroundColor3 = COLORS.Crimson, Text = "OPEN DISCORD", TextColor3 = COLORS.Text, Font = Enum.Font.GothamBold, TextSize = 9, AutoButtonColor = false }, card)
+    corner(join, 8)
+    join.MouseButton1Click:Connect(function()
+        pcall(function() GuiService:OpenBrowserWindow("https://discord.gg/gJBqkcGbj") end)
+    end)
+end
+
 local function settingRow(title, description, initial, onChanged)
     local row = create("Frame", {
         Size = UDim2.new(1, -4, 0, 64),
@@ -343,9 +370,33 @@ local pages = {
     Home = {
         subtitle = "Your hub, your controls.",
         render = function()
-            sectionCard("WELCOME TO VYRE", "A dark, crimson-powered control center. Choose a section from the sidebar to get started.")
-            sectionCard("MODULE STATUS", "The interface foundation is loaded. Individual gameplay modules can be added without changing the UI shell.")
-            sectionCard("QUICK TIP", "Use the close button to hide the interface. Re-open it by running this LocalScript again.")
+            sectionCard("WELCOME TO VYRE", "Your control center for the game. Check your player and game details below, and join our Discord for news and support.")
+            discordCard()
+            local accountType = player.MembershipType == Enum.MembershipType.Premium and "Premium" or "Standard"
+            infoCard("YOUR PROFILE", {
+                {"Display name", player.DisplayName},
+                {"Username", "@" .. player.Name},
+                {"User ID", player.UserId},
+                {"Account age", tostring(player.AccountAge) .. " days"},
+                {"Membership", accountType},
+            })
+            local gameName = "Unknown experience"
+            local creatorName = "Unknown creator"
+            local success, productInfo = pcall(function()
+                return MarketplaceService:GetProductInfo(game.PlaceId)
+            end)
+            if success and productInfo then
+                gameName = productInfo.Name or gameName
+                creatorName = (productInfo.Creator and productInfo.Creator.Name) or creatorName
+            end
+            infoCard("CURRENT GAME", {
+                {"Experience", gameName},
+                {"Creator", creatorName},
+                {"Place ID", game.PlaceId},
+                {"Universe ID", game.GameId},
+                {"Players here", #Players:GetPlayers()},
+            })
+            sectionCard("VYRE HUB", "Version: UI foundation • Theme: Crimson / Pink / Violet")
         end,
     },
     Combat = {
