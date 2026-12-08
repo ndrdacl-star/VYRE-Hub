@@ -1017,9 +1017,12 @@ local pages = {
                 local throttleEpoch = os.clock()
                 local function updateHalfSpeedThrottle()
                     if not flightThrottleEnabled then return end
-                    -- 50% duty cycle on the game's own forward input; camera steering
-                    -- remains continuous so the real in-game flight controller is used.
-                    local shouldHold = (os.clock() - throttleEpoch) % 0.20 < 0.10
+                    -- Keep the game's own flight controller, using 50% forward input
+                    -- normally and 10% input within 100 studs of the current waypoint.
+                    -- The 10% near-target duty cycle is 80% slower than the normal 50%.
+                    local distance = (currentTarget - root.Position).Magnitude
+                    local dutyCycle = distance <= 100 and 0.10 or 0.50
+                    local shouldHold = (os.clock() - throttleEpoch) % 0.20 < (0.20 * dutyCycle)
                     if UserInputService.KeyboardEnabled and shouldHold ~= flightThrottleOn then
                         sendFlightKey(Enum.KeyCode.W, shouldHold)
                         flightHeld = shouldHold
