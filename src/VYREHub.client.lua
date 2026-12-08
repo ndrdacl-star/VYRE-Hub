@@ -776,12 +776,83 @@ local pages = {
                 local label = mainStatus and mainStatus:FindFirstChildWhichIsA("TextLabel", true)
                 if label then label.Text = message end
             end
-            local mainStatus = sectionCard("MAIN FARM • OFF", "Selected: Fist Strength (FS) • Stone", pageBody)
+            local mainStatus = sectionCard("MAIN FARM • OFF", "Choose a stat from the selector. Main Farm only runs while its switch is ON.", pageBody)
+
+            local function selectorRow(title, initialText, options, onSelect)
+                local row = create("Frame", {
+                    Size = UDim2.new(1, -4, 0, 54),
+                    BackgroundColor3 = COLORS.Panel,
+                    BorderSizePixel = 0,
+                }, pageBody)
+                corner(row, 12)
+                stroke(row, COLORS.Stroke, 0.4)
+                create("TextLabel", {
+                    Position = UDim2.fromOffset(14, 0),
+                    Size = UDim2.new(0.42, -12, 1, 0),
+                    BackgroundTransparency = 1,
+                    Text = title,
+                    TextColor3 = COLORS.Text,
+                    Font = Enum.Font.GothamSemibold,
+                    TextSize = 11,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                }, row)
+                local pick = create("TextButton", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -10, 0.5, 0),
+                    Size = UDim2.new(0.56, 0, 0, 34),
+                    BackgroundColor3 = COLORS.Background,
+                    BorderSizePixel = 0,
+                    Text = initialText .. "  ▾",
+                    TextColor3 = COLORS.Lavender,
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10,
+                    AutoButtonColor = false,
+                }, row)
+                corner(pick, 9)
+                stroke(pick, COLORS.Violet, 0.35)
+                local menu = create("ScrollingFrame", {
+                    Visible = false,
+                    Position = UDim2.new(0.44, 0, 1, 3),
+                    Size = UDim2.new(0.56, 0, 0, math.min(#options * 34, 170)),
+                    BackgroundColor3 = COLORS.PanelAlt,
+                    BorderSizePixel = 0,
+                    CanvasSize = UDim2.fromOffset(0, #options * 34),
+                    ScrollBarThickness = 4,
+                    ZIndex = 30,
+                }, row)
+                corner(menu, 9)
+                stroke(menu, COLORS.Violet, 0.25)
+                local layout = create("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, menu)
+                for index, option in ipairs(options) do
+                    local optionButton = create("TextButton", {
+                        Size = UDim2.new(1, -6, 0, 32),
+                        Position = UDim2.fromOffset(3, 0),
+                        BackgroundColor3 = COLORS.Background,
+                        BorderSizePixel = 0,
+                        Text = option[1],
+                        TextColor3 = COLORS.Text,
+                        Font = Enum.Font.GothamMedium,
+                        TextSize = 10,
+                        AutoButtonColor = false,
+                        LayoutOrder = index,
+                        ZIndex = 31,
+                    }, menu)
+                    corner(optionButton, 7)
+                    optionButton.MouseButton1Click:Connect(function()
+                        pick.Text = option[1] .. "  ▾"
+                        menu.Visible = false
+                        onSelect(option[2])
+                    end)
+                end
+                pick.MouseButton1Click:Connect(function() menu.Visible = not menu.Visible end)
+                return row
+            end
+
             local areaButton = create("TextButton", {
                 Size = UDim2.new(1, -4, 0, 36), BackgroundColor3 = COLORS.Background,
                 BorderSizePixel = 0, Text = "AREA: Stone  •  tap to cycle",
                 TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold,
-                TextSize = 10, AutoButtonColor = false, LayoutOrder = 9,
+                TextSize = 10, AutoButtonColor = false,
             }, pageBody)
             corner(areaButton, 10)
             stroke(areaButton, COLORS.Stroke, 0.5)
@@ -791,12 +862,25 @@ local pages = {
                 areaButton.Text = "AREA: " .. list[selectedArea][1] .. "  •  tap to cycle"
                 updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • " .. list[selectedArea][1])
             end
+            local activeTravelTween
+            local function stopMainFarm()
+                mainEnabled = false
+                travelToken += 1
+                if activeTravelTween then
+                    pcall(function() activeTravelTween:Cancel() end)
+                    activeTravelTween = nil
+                end
+                farmStatus.Text = "Main Farm stopped."
+                updateAreaLabel()
+            end
             local function travelToArea()
+                if not mainEnabled then return end
                 local list = currentAreaList()
                 local target = list[selectedArea]
                 if not target then return end
                 travelToken += 1
                 local token = travelToken
+                if activeTravelTween then pcall(function() activeTravelTween:Cancel() end) end
                 local character = player.Character
                 local root = character and character:FindFirstChild("HumanoidRootPart")
                 if not root then farmStatus.Text = "Main Farm: character/root part unavailable."; return end
@@ -804,11 +888,10 @@ local pages = {
                 task.spawn(function()
                     local destination = target[2]
                     if flyToArea then
-                        -- Controlled upward clearance, then a smooth direct tween to the selected spot.
                         local lift = root.Position + Vector3.new(0, 350, 0)
-                        local liftTween = TweenService:Create(root, TweenInfo.new(1.7, Enum.EasingStyle.Linear), {CFrame = CFrame.new(lift)})
-                        liftTween:Play()
-                        liftTween.Completed:Wait()
+                        activeTravelTween = TweenService:Create(root, TweenInfo.new(1.7, Enum.EasingStyle.Linear), {CFrame = CFrame.new(lift)})
+                        activeTravelTween:Play()
+                        activeTravelTween.Completed:Wait()
                     end
                     if token ~= travelToken or not mainEnabled then return end
                     character = player.Character
@@ -816,9 +899,10 @@ local pages = {
                     if not root then return end
                     local distance = (root.Position - destination).Magnitude
                     local duration = math.clamp(distance / 180, 1, 18)
-                    local move = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = CFrame.new(destination)})
-                    move:Play()
-                    move.Completed:Wait()
+                    activeTravelTween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = CFrame.new(destination)})
+                    activeTravelTween:Play()
+                    activeTravelTween.Completed:Wait()
+                    activeTravelTween = nil
                     if token ~= travelToken or not mainEnabled then return end
                     root.AssemblyLinearVelocity = Vector3.zero
                     farmStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
@@ -830,34 +914,19 @@ local pages = {
                 updateAreaLabel()
                 if mainEnabled then travelToArea() end
             end)
-            for _, item in ipairs(mainOptions) do
-                local button = create("TextButton", {
-                    Size = UDim2.new(1, -4, 0, 34), BackgroundColor3 = COLORS.Background,
-                    BorderSizePixel = 0, Text = item[1] .. "  (" .. item[2] .. ")",
-                    TextColor3 = COLORS.Text, Font = Enum.Font.GothamSemibold,
-                    TextSize = 10, AutoButtonColor = false, LayoutOrder = 10,
-                }, pageBody)
-                corner(button, 10)
-                stroke(button, COLORS.Stroke, 0.5)
-                button.MouseButton1Click:Connect(function()
-                    selectedMain, selectedArea = item[2], 1
-                    for _, sibling in ipairs(pageBody:GetChildren()) do
-                        if sibling:IsA("TextButton") and sibling ~= areaButton then
-                            sibling.BackgroundColor3 = sibling == button and COLORS.PanelAlt or COLORS.Background
-                            sibling.TextColor3 = sibling == button and COLORS.Pink or COLORS.Text
-                        end
-                    end
-                    updateAreaLabel()
-                    if mainEnabled then travelToArea() end
-                end)
-            end
-            settingRow("Main Farm", "Start/stop travel and farming at the selected stat area.", false, function(enabled)
-                mainEnabled = enabled
-                if enabled then travelToArea() else
-                    travelToken += 1
-                    farmStatus.Text = "Main Farm stopped."
-                end
+            selectorRow("Farm Main", "Fist Strength (FS)", mainOptions, function(stat)
+                selectedMain, selectedArea = stat, 1
                 updateAreaLabel()
+                if mainEnabled then travelToArea() end
+            end)
+            settingRow("Main Farm", "Start/stop travel and farming at the selected stat area.", false, function(enabled)
+                if enabled then
+                    mainEnabled = true
+                    updateAreaLabel()
+                    travelToArea()
+                else
+                    stopMainFarm()
+                end
             end)
             settingRow("Fly to Stat Area", "Use an upward clearance lift before smooth travel to the area.", true, function(enabled)
                 flyToArea = enabled
@@ -886,12 +955,19 @@ local pages = {
             end)
             updateAreaLabel()
 
-            sectionCard("SUB FARM", "Independent options can run alongside the selected Main Farm target.", pageBody)
-            settingRow("Movement Speed (MS)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
-                farmStatus.Text = enabled and "MS Sub Farm enabled in UI; training action is not connected." or "MS Sub Farm disabled."
+            sectionCard("SUB FARM", "Choose one sub stat. It remains idle until the Sub Farm switch is ON.", pageBody)
+            local selectedSubStat = "MS"
+            local subFarmEnabled = false
+            selectorRow("Farm Sub", "Movement Speed (MS)", {
+                {"Movement Speed (MS)", "MS"},
+                {"Jump Force (JF)", "JF"},
+            }, function(stat)
+                selectedSubStat = stat
+                farmStatus.Text = "Sub stat selected: " .. stat .. ". Sub Farm is " .. (subFarmEnabled and "ON." or "OFF.")
             end)
-            settingRow("Jump Force (JF)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
-                farmStatus.Text = enabled and "JF Sub Farm enabled in UI; training action is not connected." or "JF Sub Farm disabled."
+            settingRow("Sub Farm", "Runs the selected sub-stat only while this switch is ON.", false, function(enabled)
+                subFarmEnabled = enabled
+                farmStatus.Text = enabled and ("Sub Farm ON • " .. selectedSubStat) or "Sub Farm OFF • selected stat is idle."
             end)
             local fistWeightEnabled = false
             local legWeightEnabled = false
