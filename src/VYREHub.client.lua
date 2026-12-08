@@ -1043,20 +1043,42 @@ local pages = {
                 end
 
                 for pointIndex, point in ipairs(points) do
-                    currentTarget = point
-                    bestDistance, progressAt = math.huge, os.clock()
-                    while alive() do
-                        local distance = (point - root.Position).Magnitude
-                        if distance <= (pointIndex == #points and 4 or 7) then break end
-                        if distance < bestDistance - 3 then
-                            bestDistance, progressAt = distance, os.clock()
-                        elseif os.clock() - progressAt > 9 then
-                            restore()
-                            return false, "Flight stalled before navigation waypoint " .. pointIndex .. "."
+                    local pointPosition = typeof(point) == "Vector3" and point or point.position
+                    currentTarget = pointPosition
+                    if type(point) == "table" and point.mode == "walk" then
+                        -- 100 BT: leave the entrance and walk to the marked inner staging point.
+                        if flightHeld then
+                            sendFlightKey(Enum.KeyCode.W, false)
+                            flightHeld = false
                         end
-                        RunService.Heartbeat:Wait()
+                        setFlightStick(false)
+                        humanoid:MoveTo(pointPosition)
+                        local walkUntil = os.clock() + 8
+                        while alive() and os.clock() < walkUntil
+                            and (pointPosition - root.Position).Magnitude > 5 do
+                            RunService.Heartbeat:Wait()
+                        end
+                        if not alive() then restore(); return false, "cancelled" end
+                        if (pointPosition - root.Position).Magnitude > 8 then
+                            restore()
+                            return false, "Could not walk from the BT entrance to the inside staging point."
+                        end
+                    else
+                        bestDistance, progressAt = math.huge, os.clock()
+                        while alive() do
+                            local distance = (pointPosition - root.Position).Magnitude
+                            local arrivalRadius = pointIndex == #points and 35 or 7
+                            if distance <= arrivalRadius then break end
+                            if distance < bestDistance - 3 then
+                                bestDistance, progressAt = distance, os.clock()
+                            elseif os.clock() - progressAt > 9 then
+                                restore()
+                                return false, "Flight stalled before navigation waypoint " .. pointIndex .. "."
+                            end
+                            RunService.Heartbeat:Wait()
+                        end
+                        if not alive() then restore(); return false, "cancelled" end
                     end
-                    if not alive() then restore(); return false, "cancelled" end
                 end
 
                 local remaining = (destination - root.Position).Magnitude
@@ -1123,7 +1145,7 @@ local pages = {
                             -- User-defined 100 BT entrance, then the inside staging point.
                             routePoints = {
                                 Vector3.new(409, 249, -430),
-                                Vector3.new(367, 249, -434),
+                                {position = Vector3.new(367, 249, -434), mode = "walk"},
                             }
                         elseif target[1] == "100K BT" then
                             -- Approach the 100K BT entrance before entering the training pad.
