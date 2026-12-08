@@ -72,7 +72,7 @@ local shell = create("Frame", {
     BorderSizePixel = 0,
     ClipsDescendants = true,
 }, gui)
-corner(shell, 14)
+corner(shell, 22)
 stroke(shell, COLORS.Crimson, 0.35)
 
 local scale = create("UIScale", { Scale = 1 }, shell)
@@ -155,7 +155,7 @@ local close = create("TextButton", {
     TextSize = 19,
     AutoButtonColor = false,
 }, header)
-corner(close, 7)
+corner(close, 10)
 close.MouseButton1Click:Connect(function()
     gui.Enabled = false
 end)
@@ -259,7 +259,7 @@ local function sectionCard(title, description, parent, position, size)
         BackgroundColor3 = COLORS.Panel,
         BorderSizePixel = 0,
     }, parent)
-    corner(card, 10)
+    corner(card, 16)
     local outline = stroke(card, COLORS.Stroke, 0.35)
     create("Frame", {
         Position = UDim2.fromOffset(0, 13),
@@ -322,7 +322,7 @@ local function infoCard(title, rows, parent, position, size)
             BackgroundColor3 = COLORS.PanelAlt,
             BorderSizePixel = 0,
         }, card)
-        corner(line, 7)
+        corner(line, 11)
         stroke(line, COLORS.Stroke, 0.65)
         create("TextLabel", {
             Position = UDim2.fromOffset(9, 0),
@@ -390,7 +390,7 @@ local function discordCard(parent, position, size)
         TextSize = 9,
         AutoButtonColor = false,
     }, card)
-    corner(join, 7)
+    corner(join, 11)
     join.MouseEnter:Connect(function() tween(join, { BackgroundColor3 = COLORS.Pink }, 0.15) end)
     join.MouseLeave:Connect(function() tween(join, { BackgroundColor3 = COLORS.Crimson }, 0.15) end)
     join.MouseButton1Click:Connect(function()
@@ -422,7 +422,7 @@ local function settingRow(title, description, initial, onChanged)
         BackgroundColor3 = COLORS.Panel,
         BorderSizePixel = 0,
     }, pageBody)
-    corner(row, 9)
+    corner(row, 13)
     stroke(row, COLORS.Stroke, 0.45)
 
     create("TextLabel", {
@@ -600,7 +600,7 @@ for index, name in ipairs(order) do
         AutoButtonColor = false,
         LayoutOrder = index,
     }, navList)
-    corner(button, 8)
+    corner(button, 12)
 
     local indicator = create("Frame", {
         Name = "ActiveIndicator",
