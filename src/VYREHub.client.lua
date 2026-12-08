@@ -863,6 +863,85 @@ local pages = {
                 updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • " .. list[selectedArea][1])
             end
             local activeTravelTween
+            local flightHeld = false
+            local flightCameraBind = "VYREHubFlightCamera"
+            local function releaseFlightInput()
+                if flightHeld then pcall(function() game:GetService("VirtualInputManager"):SendKeyEvent(false, Enum.KeyCode.W, false, game) end); flightHeld = false end
+                RunService:UnbindFromRenderStep(flightCameraBind)
+                local cam = workspace.CurrentCamera
+                local char = player.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if cam then cam.CameraType = Enum.CameraType.Custom; if hum then cam.CameraSubject = hum end end
+            end
+            local function gameFlightTo(root, humanoid, destination, token)
+                local function alive() return token == travelToken and mainEnabled and player.Character == root.Parent and humanoid.Health > 0 and root.Parent ~= nil end
+                local cam = workspace.CurrentCamera
+                if not cam or not alive() then return false, "cancelled" end
+                local oldType, oldSubject = cam.CameraType, cam.CameraSubject
+                local function restore()
+                    if flightHeld then pcall(function() game:GetService("VirtualInputManager"):SendKeyEvent(false, Enum.KeyCode.W, false, game) end); flightHeld = false end
+                    RunService:UnbindFromRenderStep(flightCameraBind)
+                    local c = workspace.CurrentCamera
+                    if c then c.CameraType = oldType or Enum.CameraType.Custom; c.CameraSubject = oldSubject or humanoid end
+                end
+                local vim = game:GetService("VirtualInputManager")
+                if humanoid.FloorMaterial ~= Enum.Material.Air then
+                    for n = 1, 2 do
+                        pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
+                        task.wait(0.06)
+                        pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
+                        if n == 1 then task.wait(0.12) end
+                    end
+                end
+                local flying, deadline = false, os.clock() + 1.8
+                while alive() and os.clock() < deadline do
+                    if humanoid.FloorMaterial == Enum.Material.Air then
+                        local vy = root.AssemblyLinearVelocity.Y
+                        task.wait(0.22)
+                        if not alive() then restore(); return false, "cancelled" end
+                        if vy - root.AssemblyLinearVelocity.Y < workspace.Gravity * 0.11 then flying = true; break end
+                    else task.wait(0.05) end
+                end
+                if not flying then restore(); return false, "Game flight did not activate. Check that flight is unlocked." end
+                cam.CameraType = Enum.CameraType.Scriptable
+                cam.CameraSubject = nil
+                flightHeld = true
+                pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.W, false, game) end)
+                local direction = (destination - root.Position).Unit
+                local best, progressAt = math.huge, os.clock()
+                RunService:UnbindFromRenderStep(flightCameraBind)
+                RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Last.Value, function(dt)
+                    if not alive() then return end
+                    local delta = destination - root.Position
+                    if delta.Magnitude > 0.1 then direction = direction:Lerp(delta.Unit, 1 - math.exp(-4 * math.max(dt, 1/240))).Unit end
+                    local pos = root.Position - direction * 16 + Vector3.new(0, 3, 0)
+                    cam.CFrame = CFrame.lookAt(pos, pos + direction, Vector3.yAxis)
+                end)
+                while alive() do
+                    local distance = (destination - root.Position).Magnitude
+                    if distance <= 25 then break end
+                    if distance < best - 3 then best = distance; progressAt = os.clock() end
+                    if os.clock() - progressAt > 7 then restore(); return false, "Flight stalled. No progress toward the selected area." end
+                    RunService.Heartbeat:Wait()
+                end
+                if not alive() then restore(); return false, "cancelled" end
+                restore()
+                local remaining = (destination - root.Position).Magnitude
+                if remaining > 4 and remaining <= 35 then
+                    local tw = TweenService:Create(root, TweenInfo.new(math.clamp(remaining / 14, 0.5, 1.5), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {CFrame = CFrame.new(destination) * root.CFrame.Rotation})
+                    activeTravelTween = tw
+                    tw:Play()
+                    if tw.Completed:Wait() ~= Enum.PlaybackState.Completed or not alive() then return false, "cancelled" end
+                end
+                if alive() and humanoid.FloorMaterial == Enum.Material.Air then
+                    pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
+                    task.wait(0.06)
+                    pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
+                    local landBy = os.clock() + 5
+                    while alive() and os.clock() < landBy and humanoid.FloorMaterial == Enum.Material.Air do task.wait(0.1) end
+                end
+                return alive(), alive() and nil or "cancelled"
+            end
             local function stopMainFarm()
                 mainEnabled = false
                 travelToken += 1
@@ -870,6 +949,7 @@ local pages = {
                     pcall(function() activeTravelTween:Cancel() end)
                     activeTravelTween = nil
                 end
+                releaseFlightInput()
                 farmStatus.Text = "Main Farm stopped."
                 updateAreaLabel()
             end
@@ -887,27 +967,27 @@ local pages = {
                 farmStatus.Text = "Main Farm: travelling to " .. target[1] .. "..."
                 task.spawn(function()
                     local destination = target[2]
+                    local characterNow = player.Character
+                    local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
+                    local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
+                    if not rootNow or not humanoid then farmStatus.Text = "Main Farm: character unavailable."; return end
+                    local arrived, reason
                     if flyToArea then
-                        local lift = root.Position + Vector3.new(0, 350, 0)
-                        activeTravelTween = TweenService:Create(root, TweenInfo.new(1.7, Enum.EasingStyle.Linear), {CFrame = CFrame.new(lift)})
+                        farmStatus.Text = "Main Farm: activating the game's flight..."
+                        arrived, reason = gameFlightTo(rootNow, humanoid, destination, token)
+                    else
+                        local distance = (rootNow.Position - destination).Magnitude
+                        local duration = math.clamp(distance / 180, 1, 18)
+                        activeTravelTween = TweenService:Create(rootNow, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = CFrame.new(destination)})
                         activeTravelTween:Play()
-                        activeTravelTween.Completed:Wait()
+                        arrived = activeTravelTween.Completed:Wait() == Enum.PlaybackState.Completed
                     end
-                    if token ~= travelToken or not mainEnabled then return end
-                    character = player.Character
-                    root = character and character:FindFirstChild("HumanoidRootPart")
-                    if not root then return end
-                    local distance = (root.Position - destination).Magnitude
-                    local duration = math.clamp(distance / 180, 1, 18)
-                    activeTravelTween = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = CFrame.new(destination)})
-                    activeTravelTween:Play()
-                    activeTravelTween.Completed:Wait()
                     activeTravelTween = nil
-                    if token ~= travelToken or not mainEnabled then return end
-                    root.AssemblyLinearVelocity = Vector3.zero
+                    if token ~= travelToken or not mainEnabled then releaseFlightInput(); return end
+                    if not arrived then farmStatus.Text = "Main Farm: " .. (reason or "travel stopped."); return end
                     farmStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
                     updateAreaLabel()
-                end)
+                end)d)
             end
             areaButton.MouseButton1Click:Connect(function()
                 selectedArea = selectedArea % #currentAreaList() + 1
