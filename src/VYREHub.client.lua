@@ -541,9 +541,147 @@ local pages = {
         end,
     },
     Farming = {
-        subtitle = "Farming module settings will live here.",
+        subtitle = "Choose the stat you want to focus on.",
         render = function()
-            sectionCard("FARMING", "This section is ready for farming options, target selection, and automation controls.")
+            local stats = {
+                { Name = "Fist Strength", Short = "FS", Description = "Train your fist strength." },
+                { Name = "Body Toughness", Short = "BT", Description = "Train your body toughness." },
+                { Name = "Psychic Power", Short = "PSY", Description = "Train your psychic power." },
+                { Name = "Movement Speed", Short = "MS", Description = "Train your movement speed." },
+                { Name = "Jump Force", Short = "JF", Description = "Train your jump force." },
+            }
+            local selectedStat = stats[1]
+
+            sectionCard("CHOOSE A STAT", "Select one stat below. The list follows the requested farming order.")
+
+            local selectedCard = create("Frame", {
+                Size = UDim2.new(1, -4, 0, 58),
+                BackgroundColor3 = COLORS.PanelAlt,
+                BorderSizePixel = 0,
+                LayoutOrder = 2,
+            }, pageBody)
+            corner(selectedCard, 13)
+            stroke(selectedCard, COLORS.Crimson, 0.25)
+
+            local selectedLabel = create("TextLabel", {
+                Position = UDim2.fromOffset(14, 8),
+                Size = UDim2.new(1, -28, 0, 15),
+                BackgroundTransparency = 1,
+                Text = "SELECTED STAT",
+                TextColor3 = COLORS.Muted,
+                Font = Enum.Font.GothamBold,
+                TextSize = 9,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }, selectedCard)
+            local selectedValue = create("TextLabel", {
+                Position = UDim2.fromOffset(14, 25),
+                Size = UDim2.new(1, -28, 0, 22),
+                BackgroundTransparency = 1,
+                Text = selectedStat.Name .. "  (" .. selectedStat.Short .. ")",
+                TextColor3 = COLORS.Pink,
+                Font = Enum.Font.GothamBold,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }, selectedCard)
+
+            local optionsCard = create("Frame", {
+                Size = UDim2.new(1, -4, 0, 5 * 54 + 16),
+                BackgroundColor3 = COLORS.Panel,
+                BorderSizePixel = 0,
+                LayoutOrder = 3,
+            }, pageBody)
+            corner(optionsCard, 16)
+            stroke(optionsCard, COLORS.Stroke, 0.35)
+            local optionsLayout = create("UIListLayout", {
+                Padding = UDim.new(0, 6),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+            }, optionsCard)
+            optionsLayout.Padding = UDim.new(0, 6)
+            create("UIPadding", {
+                PaddingTop = UDim.new(0, 8),
+                PaddingBottom = UDim.new(0, 8),
+                PaddingLeft = UDim.new(0, 8),
+                PaddingRight = UDim.new(0, 8),
+            }, optionsCard)
+
+            local function refreshSelection()
+                selectedValue.Text = selectedStat.Name .. "  (" .. selectedStat.Short .. ")"
+                for _, optionButton in ipairs(optionsCard:GetChildren()) do
+                    if optionButton:IsA("TextButton") then
+                        local active = optionButton.Name == selectedStat.Short
+                        tween(optionButton, {
+                            BackgroundColor3 = active and COLORS.PanelAlt or COLORS.Background,
+                            TextColor3 = active and COLORS.Pink or COLORS.Text,
+                        }, 0.14)
+                        local marker = optionButton:FindFirstChild("SelectedMarker")
+                        if marker then marker.BackgroundTransparency = active and 0 or 1 end
+                    end
+                end
+            end
+
+            for index, stat in ipairs(stats) do
+                local optionButton = create("TextButton", {
+                    Name = stat.Short,
+                    Size = UDim2.new(1, 0, 0, 54),
+                    BackgroundColor3 = index == 1 and COLORS.PanelAlt or COLORS.Background,
+                    BorderSizePixel = 0,
+                    Text = "",
+                    AutoButtonColor = false,
+                    LayoutOrder = index,
+                }, optionsCard)
+                corner(optionButton, 11)
+                stroke(optionButton, COLORS.Stroke, 0.55)
+
+                local marker = create("Frame", {
+                    Name = "SelectedMarker",
+                    Position = UDim2.fromOffset(0, 9),
+                    Size = UDim2.new(0, 3, 1, -18),
+                    BackgroundColor3 = COLORS.Crimson,
+                    BackgroundTransparency = index == 1 and 0 or 1,
+                    BorderSizePixel = 0,
+                }, optionButton)
+                corner(marker, 4)
+
+                create("TextLabel", {
+                    Position = UDim2.fromOffset(13, 7),
+                    Size = UDim2.new(1, -75, 0, 19),
+                    BackgroundTransparency = 1,
+                    Text = string.format("%d. %s", index, stat.Name),
+                    TextColor3 = index == 1 and COLORS.Pink or COLORS.Text,
+                    Font = Enum.Font.GothamSemibold,
+                    TextSize = 11,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                }, optionButton)
+
+                create("TextLabel", {
+                    Position = UDim2.new(1, -55, 0, 7),
+                    Size = UDim2.fromOffset(42, 19),
+                    BackgroundTransparency = 1,
+                    Text = stat.Short,
+                    TextColor3 = COLORS.Muted,
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10,
+                    TextXAlignment = Enum.TextXAlignment.Right,
+                }, optionButton)
+
+                create("TextLabel", {
+                    Position = UDim2.fromOffset(13, 28),
+                    Size = UDim2.new(1, -26, 0, 16),
+                    BackgroundTransparency = 1,
+                    Text = stat.Description,
+                    TextColor3 = COLORS.Muted,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 9,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                }, optionButton)
+
+                optionButton.MouseButton1Click:Connect(function()
+                    selectedStat = stat
+                    refreshSelection()
+                end)
+            end
+
+            sectionCard("FARMING STATUS", "Stat selection is ready. The actual farming controller still needs to be connected.", pageBody)
         end,
     },
     Navigation = {
