@@ -1108,14 +1108,34 @@ local pages = {
                 flightHeld = UserInputService.KeyboardEnabled
                 if flightHeld then sendFlightKey(Enum.KeyCode.W, true) end
                 if UserInputService.TouchEnabled then setFlightStick(true) end
+                local points = {}
+                for _, point in ipairs(routePoints or {}) do
+                    table.insert(points, point)
+                end
+                table.insert(points, destination)
+
+                -- Route entries can be raw Vector3s or waypoint records.
+                -- Resolve each to a real Vector3 before steering the game flight.
+                local function resolvePoint(point)
+                    if typeof(point) == "Vector3" then return point end
+                    if type(point) == "table" and typeof(point.position) == "Vector3" then
+                        return point.position
+                    end
+                    return nil
+                end
+                local currentTarget = resolvePoint(points[1])
+                if not currentTarget then
+                    restore()
+                    return false, "Invalid navigation waypoint; flight cancelled safely."
+                end
+
                 local flightThrottleOn = true
                 local flightThrottleEnabled = true
                 local throttleEpoch = os.clock()
                 local function updateHalfSpeedThrottle()
                     if not flightThrottleEnabled then return end
-                    -- Keep the game's own flight controller, using 50% forward input
-                    -- normally and 10% input within 100 studs of the current waypoint.
-                    -- The 10% near-target duty cycle is 80% slower than the normal 50%.
+                    -- 50% forward input normally; 10% within 100 studs of the
+                    -- current waypoint, which is 80% slower than normal flight.
                     local distance = (currentTarget - root.Position).Magnitude
                     local dutyCycle = distance <= 100 and 0.10 or 0.50
                     local shouldHold = (os.clock() - throttleEpoch) % 0.20 < (0.20 * dutyCycle)
@@ -1128,12 +1148,6 @@ local pages = {
                     flightThrottleOn = shouldHold
                 end
 
-                local points = {}
-                for _, point in ipairs(routePoints or {}) do
-                    table.insert(points, point)
-                end
-                table.insert(points, destination)
-                local currentTarget = points[1]
                 local initial = currentTarget - root.Position
                 local targetAim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
                 local aim = Vector3.new(0, 1, 0)
@@ -1159,7 +1173,11 @@ local pages = {
                 end
 
                 for pointIndex, point in ipairs(points) do
-                    local pointPosition = typeof(point) == "Vector3" and point or point.position
+                    local pointPosition = resolvePoint(point)
+                    if not pointPosition then
+                        restore()
+                        return false, "Invalid navigation point " .. pointIndex .. "; flight cancelled safely."
+                    end
                     currentTarget = pointPosition
                     if type(point) == "table" and point.mode == "walk" then
                         -- 100 BT: leave the entrance and walk to the marked inner staging point.
