@@ -976,14 +976,17 @@ local pages = {
             local function chainTierFromTool(tool)
                 if not tool or not tool:IsA("Tool") then return nil end
                 local name = string.lower(tool.Name)
-                if not string.find(name, "chain", 1, true) then return nil end
-                if string.find(name, "iv", 1, true) or string.find(name, "4", 1, true) then return 4 end
-                if string.find(name, "iii", 1, true) or string.find(name, "3", 1, true) then return 3 end
-                if string.find(name, "ii", 1, true) or string.find(name, "2", 1, true)
-                    or string.find(name, "body lock", 1, true) then return 2 end
-                if string.find(name, " i", 1, true) or string.match(name, "chain%s*1")
-                    or name == "chain" or name == "body chain" then return 1 end
-                return nil
+                local isBodyLock = string.find(name, "body lock", 1, true) ~= nil
+                local hasChainName = string.find(name, "chain", 1, true) ~= nil
+                if not hasChainName and not isBodyLock then return nil end
+                -- Check longer Roman numerals first so Chain IV cannot be mistaken for I.
+                if string.find(name, "iv", 1, true) or string.match(name, "chain%s*4") then return 4 end
+                if string.find(name, "iii", 1, true) or string.match(name, "chain%s*3") then return 3 end
+                if isBodyLock or string.find(name, "ii", 1, true)
+                    or string.match(name, "chain%s*2") then return 2 end
+                -- The first chain may be named without a tier suffix (for example,
+                -- "Body Toughness Chain"), so any remaining chain item is Chain I.
+                return 1
             end
             local function availableChainTools()
                 local found = {}
@@ -1806,16 +1809,28 @@ local pages = {
                             return
                         end
                         local backpack = player:FindFirstChildOfClass("Backpack")
-                        if selectedChainTool.Parent == backpack then
+                        if selectedChainTool.Parent ~= characterNow then
+                            if selectedChainTool.Parent ~= backpack then
+                                farmStatus.Text = "Main Farm: found Chain " .. chainRoman[selectedChainTier]
+                                    .. " but it is not in the Backpack or Character (parent: "
+                                    .. tostring(selectedChainTool.Parent) .. ")."
+                                return
+                            end
                             local ok, err = pcall(function() humanoid:EquipTool(selectedChainTool) end)
                             if not ok then
                                 farmStatus.Text = "Main Farm: could not equip Chain " .. chainRoman[selectedChainTier] .. ": " .. tostring(err)
                                 return
                             end
                         end
-                        lastTravelChainTier = selectedChainTier
-                        task.wait(0.35)
+                        task.wait(0.5)
                         if token ~= travelToken or not mainEnabled then return end
+                        if selectedChainTool.Parent ~= characterNow then
+                            farmStatus.Text = "Main Farm: EquipTool did not equip Chain "
+                                .. chainRoman[selectedChainTier] .. " (" .. selectedChainTool.Name
+                                .. "). Check whether this chain is an equippable Tool."
+                            return
+                        end
+                        lastTravelChainTier = selectedChainTier
                     end
 
                     farmStatus.Text = "Main Farm: activating Heavenly Demon game flight with obstacle avoidance..."
