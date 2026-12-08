@@ -823,7 +823,7 @@ local pages = {
                 local menu = create("Frame", {
                     Name = "StatChoiceMenu",
                     Visible = false,
-                    Size = UDim2.fromOffset(260, 190),
+                    Size = UDim2.fromOffset(190, 150),
                     BackgroundColor3 = COLORS.PanelAlt,
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
@@ -833,8 +833,8 @@ local pages = {
                 stroke(menu, COLORS.Violet, 0.15)
 
                 local search = create("TextBox", {
-                    Position = UDim2.fromOffset(7, 7),
-                    Size = UDim2.new(1, -14, 0, 30),
+                    Position = UDim2.fromOffset(6, 6),
+                    Size = UDim2.new(1, -12, 0, 25),
                     BackgroundColor3 = COLORS.Background,
                     BorderSizePixel = 0,
                     ClearTextOnFocus = false,
@@ -850,8 +850,8 @@ local pages = {
                 corner(search, 7)
 
                 local list = create("ScrollingFrame", {
-                    Position = UDim2.fromOffset(7, 43),
-                    Size = UDim2.new(1, -14, 1, -50),
+                    Position = UDim2.fromOffset(6, 36),
+                    Size = UDim2.new(1, -12, 1, -42),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ScrollBarThickness = 3,
@@ -885,7 +885,7 @@ local pages = {
                     local label, key = option[1], option[2]
                     local chosen = key == selectedKey
                     local button = create("TextButton", {
-                        Size = UDim2.new(1, -2, 0, 32),
+                        Size = UDim2.new(1, -2, 0, 26),
                         BackgroundColor3 = chosen and COLORS.Violet or COLORS.Background,
                         BorderSizePixel = 0,
                         Text = "  " .. label .. (chosen and "  ✓" or ""),
@@ -925,8 +925,8 @@ local pages = {
                     local viewport = camera and camera.ViewportSize or Vector2.new(800, 600)
                     local pickPosition = pick.AbsolutePosition
                     local pickSize = pick.AbsoluteSize
-                    local menuWidth = math.clamp(math.max(260, pickSize.X), 190, math.max(190, viewport.X - 16))
-                    local menuHeight = math.min(210, math.max(130, viewport.Y - 90))
+                    local menuWidth = math.clamp(pickSize.X, 160, math.max(160, viewport.X - 16))
+                    local menuHeight = math.min(150, math.max(110, viewport.Y - 90))
                     local x = math.clamp(pickPosition.X, 8, viewport.X - menuWidth - 8)
                     local below = pickPosition.Y + pickSize.Y + 4
                     local y = below + menuHeight <= viewport.Y - 8
@@ -970,7 +970,7 @@ local pages = {
                 updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • AUTO: " .. list[selectedArea][1])
             end
             local activeTravelTween
-            local flightHeld, stickPoint, flightForward = false, nil, false
+            local flightHeld, stickPoint, flightForward, useFlightStick = false, nil, false, false
             local flightCameraBind = "VYREHubFlightCamera"
             local flightForwardBind = "VYREHubFlightForward"
             local oldFlightCameraType, oldFlightCameraSubject
@@ -1032,26 +1032,42 @@ local pages = {
                 return jumpOnce()
             end
 
-            -- Match Heavenly Demon's flight driver: hold forward continuously and
-            -- re-assert mobile movement after Roblox's own input step. Do not pulse
-            -- the thumbstick on/off; that produces the visible tap-tap movement.
+            -- Keep the same input strategy as Heavenly Demon: W / Humanoid:Move
+            -- first, then hold the real mobile thumbstick only if touch movement stalls.
+            local function setFlightStick(enabled)
+                if enabled and not stickPoint then
+                    local frame, gui = touchControl("DynamicThumbstickFrame", "ThumbstickFrame")
+                    if not frame then return end
+                    local dynamic = frame.Name == "DynamicThumbstickFrame"
+                    local point = touchPoint(frame, gui, dynamic and 0.35 or 0.5, dynamic and 0.7 or 0.5)
+                    if not sendFlightTouch(0, point.X, point.Y) then return end
+                    stickPoint = point - Vector2.new(0, 90)
+                    sendFlightTouch(1, point.X, point.Y - 45)
+                    sendFlightTouch(1, stickPoint.X, stickPoint.Y)
+                elseif not enabled and stickPoint then
+                    sendFlightTouch(2, stickPoint.X, stickPoint.Y)
+                    stickPoint = nil
+                end
+            end
+
             local function setFlightForward(enabled)
                 enabled = enabled == true
-                if enabled == flightForward then return end
-                flightForward = enabled
                 if UserInputService.KeyboardEnabled then
                     sendFlightKey(Enum.KeyCode.W, enabled)
                     flightHeld = enabled
                 end
+                if useFlightStick then setFlightStick(enabled) end
+                if enabled == flightForward then return end
+                flightForward = enabled
                 if enabled then
                     RunService:BindToRenderStep(flightForwardBind, Enum.RenderPriority.Input.Value + 1, function()
-                        if flightForward and mainEnabled then
+                        if flightForward and mainEnabled and not useFlightStick then
                             player:Move(Vector3.new(0, 0, -1), true)
                         end
                     end)
                 else
                     RunService:UnbindFromRenderStep(flightForwardBind)
-                    player:Move(Vector3.zero, true)
+                    if not useFlightStick then player:Move(Vector3.zero, true) end
                 end
             end
 
@@ -1061,10 +1077,8 @@ local pages = {
                     sendFlightKey(Enum.KeyCode.W, false)
                     flightHeld = false
                 end
-                if stickPoint then
-                    sendFlightTouch(2, stickPoint.X, stickPoint.Y)
-                    stickPoint = nil
-                end
+                setFlightStick(false)
+                useFlightStick = false
                 RunService:UnbindFromRenderStep(flightForwardBind)
                 RunService:UnbindFromRenderStep(flightCameraBind)
                 local cam = workspace.CurrentCamera
@@ -1219,6 +1233,7 @@ local pages = {
                         end
                     else
                         bestDistance, progressAt = math.huge, os.clock()
+                        local lastMotionPosition, lastMotionAt = root.Position, os.clock()
                         while alive() do
                             local distance = (pointPosition - root.Position).Magnitude
                             local arrivalRadius = pointIndex == #points and 35 or 4
@@ -1228,6 +1243,14 @@ local pages = {
                             elseif os.clock() - progressAt > 9 then
                                 restore()
                                 return false, "Flight stalled before navigation waypoint " .. pointIndex .. "."
+                            end
+                            if (root.Position - lastMotionPosition).Magnitude >= 2.5 then
+                                lastMotionPosition, lastMotionAt = root.Position, os.clock()
+                            elseif UserInputService.TouchEnabled and not useFlightStick
+                                and os.clock() - lastMotionAt >= 1.2 then
+                                useFlightStick = true
+                                setFlightStick(true)
+                                lastMotionAt = os.clock()
                             end
                             RunService.Heartbeat:Wait()
                         end
