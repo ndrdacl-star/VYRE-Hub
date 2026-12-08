@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local player = Players.LocalPlayer
@@ -863,84 +864,199 @@ local pages = {
                 updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • " .. list[selectedArea][1])
             end
             local activeTravelTween
-            local flightHeld = false
+            local flightHeld, stickPoint = false, nil
             local flightCameraBind = "VYREHubFlightCamera"
-            local function releaseFlightInput()
-                if flightHeld then pcall(function() game:GetService("VirtualInputManager"):SendKeyEvent(false, Enum.KeyCode.W, false, game) end); flightHeld = false end
-                RunService:UnbindFromRenderStep(flightCameraBind)
-                local cam = workspace.CurrentCamera
-                local char = player.Character
-                local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if cam then cam.CameraType = Enum.CameraType.Custom; if hum then cam.CameraSubject = hum end end
+            local oldFlightCameraType, oldFlightCameraSubject
+
+            local function sendFlightKey(key, down)
+                return pcall(function()
+                    game:GetService("VirtualInputManager"):SendKeyEvent(down, key, false, game)
+                end)
             end
-            local function gameFlightTo(root, humanoid, destination, token)
-                local function alive() return token == travelToken and mainEnabled and player.Character == root.Parent and humanoid.Health > 0 and root.Parent ~= nil end
-                local cam = workspace.CurrentCamera
-                if not cam or not alive() then return false, "cancelled" end
-                local oldType, oldSubject = cam.CameraType, cam.CameraSubject
-                local function restore()
-                    if flightHeld then pcall(function() game:GetService("VirtualInputManager"):SendKeyEvent(false, Enum.KeyCode.W, false, game) end); flightHeld = false end
-                    RunService:UnbindFromRenderStep(flightCameraBind)
-                    local c = workspace.CurrentCamera
-                    if c then c.CameraType = oldType or Enum.CameraType.Custom; c.CameraSubject = oldSubject or humanoid end
+
+            local function sendFlightTouch(state, x, y)
+                return pcall(function()
+                    game:GetService("VirtualInputManager"):SendTouchEvent(7, state, x, y)
+                end)
+            end
+
+            local function touchControl(...)
+                local touchGui = playerGui:FindFirstChild("TouchGui")
+                if not touchGui or not touchGui.Enabled then return nil end
+                for _, name in ipairs({...}) do
+                    local object = touchGui:FindFirstChild(name, true)
+                    if object and object.Visible then return object, touchGui end
                 end
-                local vim = game:GetService("VirtualInputManager")
-                if humanoid.FloorMaterial ~= Enum.Material.Air then
-                    for n = 1, 2 do
-                        pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
-                        task.wait(0.06)
-                        pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
-                        if n == 1 then task.wait(0.12) end
+                return nil
+            end
+
+            local function touchPoint(object, gui, xScale, yScale)
+                local point = object.AbsolutePosition + Vector2.new(object.AbsoluteSize.X * xScale, object.AbsoluteSize.Y * yScale)
+                if not gui.IgnoreGuiInset then
+                    point += GuiService:GetGuiInset()
+                end
+                return point
+            end
+
+            local function jumpOnce()
+                if UserInputService.TouchEnabled then
+                    local button, gui = touchControl("JumpButton")
+                    if button then
+                        local point = touchPoint(button, gui, 0.5, 0.5)
+                        if sendFlightTouch(0, point.X, point.Y) then
+                            task.wait(0.06)
+                            sendFlightTouch(2, point.X, point.Y)
+                            return true
+                        end
                     end
                 end
-                local flying, deadline = false, os.clock() + 1.8
-                while alive() and os.clock() < deadline do
-                    if humanoid.FloorMaterial == Enum.Material.Air then
-                        local vy = root.AssemblyLinearVelocity.Y
-                        task.wait(0.22)
-                        if not alive() then restore(); return false, "cancelled" end
-                        if vy - root.AssemblyLinearVelocity.Y < workspace.Gravity * 0.11 then flying = true; break end
-                    else task.wait(0.05) end
+                if UserInputService.KeyboardEnabled then
+                    sendFlightKey(Enum.KeyCode.Space, true)
+                    task.wait(0.06)
+                    sendFlightKey(Enum.KeyCode.Space, false)
+                    return true
                 end
-                if not flying then restore(); return false, "Game flight did not activate. Check that flight is unlocked." end
+                return false
+            end
+
+            local function doubleJump()
+                if not jumpOnce() then return false end
+                task.wait(0.12)
+                return jumpOnce()
+            end
+
+            local function setFlightStick(enabled)
+                if enabled and not stickPoint then
+                    local frame, gui = touchControl("DynamicThumbstickFrame", "ThumbstickFrame")
+                    if not frame then return false end
+                    local dynamic = frame.Name == "DynamicThumbstickFrame"
+                    local point = touchPoint(frame, gui, dynamic and 0.35 or 0.5, dynamic and 0.7 or 0.5)
+                    if not sendFlightTouch(0, point.X, point.Y) then return false end
+                    stickPoint = point - Vector2.new(0, 90)
+                    sendFlightTouch(1, point.X, point.Y - 45)
+                    sendFlightTouch(1, stickPoint.X, stickPoint.Y)
+                    return true
+                elseif not enabled and stickPoint then
+                    sendFlightTouch(2, stickPoint.X, stickPoint.Y)
+                    stickPoint = nil
+                end
+                return true
+            end
+
+            local function releaseFlightInput()
+                if flightHeld then
+                    sendFlightKey(Enum.KeyCode.W, false)
+                    flightHeld = false
+                end
+                setFlightStick(false)
+                RunService:UnbindFromRenderStep(flightCameraBind)
+                local cam = workspace.CurrentCamera
+                local character = player.Character
+                local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                if cam then
+                    cam.CameraType = oldFlightCameraType or Enum.CameraType.Custom
+                    cam.CameraSubject = oldFlightCameraSubject or humanoid
+                end
+                oldFlightCameraType, oldFlightCameraSubject = nil, nil
+            end
+
+            local function gameFlightTo(root, humanoid, destination, token)
+                local function alive()
+                    return token == travelToken and mainEnabled and player.Character == root.Parent
+                        and humanoid.Health > 0 and root.Parent ~= nil
+                end
+                local cam = workspace.CurrentCamera
+                if not cam or not alive() then return false, "cancelled" end
+                oldFlightCameraType, oldFlightCameraSubject = cam.CameraType, cam.CameraSubject
+
+                local function restore()
+                    releaseFlightInput()
+                end
+
+                local function isFlying()
+                    if humanoid.FloorMaterial ~= Enum.Material.Air then return false end
+                    local before, at = root.AssemblyLinearVelocity.Y, os.clock()
+                    task.wait(0.3)
+                    local gravityDrop = before - root.AssemblyLinearVelocity.Y
+                    return alive() and humanoid.FloorMaterial == Enum.Material.Air
+                        and gravityDrop < workspace.Gravity * (os.clock() - at) * 0.4
+                end
+
+                local flying = isFlying()
+                if not flying then
+                    for attempt = 1, 3 do
+                        if not alive() then return false, "cancelled" end
+                        doubleJump()
+                        local deadline = os.clock() + 1.7
+                        while alive() and os.clock() < deadline do
+                            if isFlying() then flying = true; break end
+                            task.wait(0.05)
+                        end
+                        if flying then break end
+                        if attempt < 3 then task.wait(0.7) end
+                    end
+                end
+                if not flying then
+                    restore()
+                    return false, "Game flight did not activate. Make sure the in-game flight ability is unlocked."
+                end
+
                 cam.CameraType = Enum.CameraType.Scriptable
                 cam.CameraSubject = nil
-                flightHeld = true
-                pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.W, false, game) end)
-                local direction = (destination - root.Position).Unit
-                local best, progressAt = math.huge, os.clock()
+                flightHeld = UserInputService.KeyboardEnabled
+                if flightHeld then sendFlightKey(Enum.KeyCode.W, true) end
+                if UserInputService.TouchEnabled then setFlightStick(true) end
+
+                local initial = destination - root.Position
+                local aim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
+                local bestDistance, progressAt = math.huge, os.clock()
                 RunService:UnbindFromRenderStep(flightCameraBind)
-                RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Last.Value, function(dt)
+                RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Camera.Value + 1, function(dt)
                     if not alive() then return end
                     local delta = destination - root.Position
-                    if delta.Magnitude > 0.1 then direction = direction:Lerp(delta.Unit, 1 - math.exp(-4 * math.max(dt, 1/240))).Unit end
-                    local pos = root.Position - direction * 16 + Vector3.new(0, 3, 0)
-                    cam.CFrame = CFrame.lookAt(pos, pos + direction, Vector3.yAxis)
+                    if delta.Magnitude > 0.1 then
+                        aim = aim:Lerp(delta.Unit, math.min(1, dt * 7))
+                        if aim.Magnitude > 0.01 then aim = aim.Unit end
+                    end
+                    local cameraPosition = root.Position - aim * 16 + Vector3.new(0, 3, 0)
+                    cam.CFrame = CFrame.lookAt(cameraPosition, cameraPosition + aim)
                 end)
+
                 while alive() do
                     local distance = (destination - root.Position).Magnitude
                     if distance <= 25 then break end
-                    if distance < best - 3 then best = distance; progressAt = os.clock() end
-                    if os.clock() - progressAt > 7 then restore(); return false, "Flight stalled. No progress toward the selected area." end
+                    if distance < bestDistance - 3 then
+                        bestDistance, progressAt = distance, os.clock()
+                    elseif os.clock() - progressAt > 7 then
+                        restore()
+                        return false, "Flight stalled. Check that the game's flight controls are responding."
+                    end
                     RunService.Heartbeat:Wait()
                 end
                 if not alive() then restore(); return false, "cancelled" end
                 restore()
+
                 local remaining = (destination - root.Position).Magnitude
                 if remaining > 4 and remaining <= 35 then
-                    local tw = TweenService:Create(root, TweenInfo.new(math.clamp(remaining / 14, 0.5, 1.5), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {CFrame = CFrame.new(destination) * root.CFrame.Rotation})
-                    activeTravelTween = tw
-                    tw:Play()
-                    if tw.Completed:Wait() ~= Enum.PlaybackState.Completed or not alive() then return false, "cancelled" end
+                    local finalTween = TweenService:Create(root,
+                        TweenInfo.new(math.clamp(remaining / 14, 0.5, 1.5), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+                        {CFrame = CFrame.new(destination) * root.CFrame.Rotation})
+                    activeTravelTween = finalTween
+                    finalTween:Play()
+                    if finalTween.Completed:Wait() ~= Enum.PlaybackState.Completed or not alive() then
+                        return false, "cancelled"
+                    end
                 end
+
                 if alive() and humanoid.FloorMaterial == Enum.Material.Air then
-                    pcall(function() vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game) end)
-                    task.wait(0.06)
-                    pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
-                    local landBy = os.clock() + 5
-                    while alive() and os.clock() < landBy and humanoid.FloorMaterial == Enum.Material.Air do task.wait(0.1) end
+                    jumpOnce()
+                    local landBy = os.clock() + 6
+                    while alive() and os.clock() < landBy and humanoid.FloorMaterial == Enum.Material.Air do
+                        task.wait(0.1)
+                    end
                 end
-                return alive(), alive() and nil or "cancelled"
+                return alive() and humanoid.FloorMaterial ~= Enum.Material.Air,
+                    alive() and nil or "cancelled"
             end
             local function stopMainFarm()
                 mainEnabled = false
@@ -987,7 +1103,7 @@ local pages = {
                     if not arrived then farmStatus.Text = "Main Farm: " .. (reason or "travel stopped."); return end
                     farmStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
                     updateAreaLabel()
-                end)d)
+                end)
             end
             areaButton.MouseButton1Click:Connect(function()
                 selectedArea = selectedArea % #currentAreaList() + 1
@@ -1038,6 +1154,8 @@ local pages = {
             sectionCard("SUB FARM", "Choose one sub stat. It remains idle until the Sub Farm switch is ON.", pageBody)
             local selectedSubStat = "MS"
             local subFarmEnabled = false
+            local fistWeightEnabled = false
+            local lastFistTier = nil
             selectorRow("Farm Sub", "Movement Speed (MS)", {
                 {"Movement Speed (MS)", "MS"},
                 {"Jump Force (JF)", "JF"},
@@ -1056,9 +1174,8 @@ local pages = {
                 end
                 farmStatus.Text = enabled and ("Sub Farm ON • " .. selectedSubStat) or "Sub Farm OFF • selected stat is idle."
             end)
-            local fistWeightEnabled = false
             local legWeightEnabled = false
-            local lastFistTier, lastLegTier, lastCharacter = nil, nil, nil
+            local lastLegTier, lastCharacter = nil, nil
             local fistTiers = {2.5e14, 3e16, 3e18, 3e20, 3.5e22, 3.5e24, 4e26}
             local legTiers = {
                 {100, 500}, {5000, 10000}, {10000, 20000},
