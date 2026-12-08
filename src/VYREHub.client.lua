@@ -827,8 +827,8 @@ local pages = {
                     BackgroundColor3 = COLORS.PanelAlt,
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
-                    ZIndex = 80,
-                }, shell)
+                    ZIndex = 200,
+                }, gui)
                 corner(menu, 10)
                 stroke(menu, COLORS.Violet, 0.15)
 
@@ -919,15 +919,18 @@ local pages = {
                 end
 
                 local function placeMenu()
-                    local shellPosition = shell.AbsolutePosition
-                    local rowPosition = row.AbsolutePosition
-                    local rowSize = row.AbsoluteSize
-                    local menuWidth = math.min(300, math.max(190, shell.AbsoluteSize.X - 24))
-                    local menuHeight = math.min(210, math.max(130, shell.AbsoluteSize.Y - 90))
-                    local x = math.clamp(rowPosition.X - shellPosition.X, 8, shell.AbsoluteSize.X - menuWidth - 8)
-                    local below = rowPosition.Y - shellPosition.Y + rowSize.Y + 4
-                    local y = below + menuHeight <= shell.AbsoluteSize.Y - 8
-                        and below or math.max(8, rowPosition.Y - shellPosition.Y - menuHeight - 4)
+                    -- Position in ScreenGui pixel coordinates, not shell-local
+                    -- coordinates (the shell has UIScale, which offset math ignored).
+                    local camera = workspace.CurrentCamera
+                    local viewport = camera and camera.ViewportSize or Vector2.new(800, 600)
+                    local pickPosition = pick.AbsolutePosition
+                    local pickSize = pick.AbsoluteSize
+                    local menuWidth = math.clamp(math.max(260, pickSize.X), 190, math.max(190, viewport.X - 16))
+                    local menuHeight = math.min(210, math.max(130, viewport.Y - 90))
+                    local x = math.clamp(pickPosition.X, 8, viewport.X - menuWidth - 8)
+                    local below = pickPosition.Y + pickSize.Y + 4
+                    local y = below + menuHeight <= viewport.Y - 8
+                        and below or math.max(8, pickPosition.Y - menuHeight - 4)
                     menu.Position = UDim2.fromOffset(x, y)
                     menu.Size = UDim2.fromOffset(menuWidth, menuHeight)
                 end
@@ -937,6 +940,7 @@ local pages = {
                         menu.Visible = false
                     else
                         placeMenu()
+                        menu.ZIndex = 200
                         menu.Visible = true
                         search.Text = ""
                         filterOptions()
@@ -966,8 +970,9 @@ local pages = {
                 updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • AUTO: " .. list[selectedArea][1])
             end
             local activeTravelTween
-            local flightHeld, stickPoint = false, nil
+            local flightHeld, stickPoint, flightForward = false, nil, false
             local flightCameraBind = "VYREHubFlightCamera"
+            local flightForwardBind = "VYREHubFlightForward"
             local oldFlightCameraType, oldFlightCameraSubject
 
             local function sendFlightKey(key, down)
@@ -1027,30 +1032,40 @@ local pages = {
                 return jumpOnce()
             end
 
-            local function setFlightStick(enabled)
-                if enabled and not stickPoint then
-                    local frame, gui = touchControl("DynamicThumbstickFrame", "ThumbstickFrame")
-                    if not frame then return false end
-                    local dynamic = frame.Name == "DynamicThumbstickFrame"
-                    local point = touchPoint(frame, gui, dynamic and 0.35 or 0.5, dynamic and 0.7 or 0.5)
-                    if not sendFlightTouch(0, point.X, point.Y) then return false end
-                    stickPoint = point - Vector2.new(0, 90)
-                    sendFlightTouch(1, point.X, point.Y - 45)
-                    sendFlightTouch(1, stickPoint.X, stickPoint.Y)
-                    return true
-                elseif not enabled and stickPoint then
-                    sendFlightTouch(2, stickPoint.X, stickPoint.Y)
-                    stickPoint = nil
+            -- Match Heavenly Demon's flight driver: hold forward continuously and
+            -- re-assert mobile movement after Roblox's own input step. Do not pulse
+            -- the thumbstick on/off; that produces the visible tap-tap movement.
+            local function setFlightForward(enabled)
+                enabled = enabled == true
+                if enabled == flightForward then return end
+                flightForward = enabled
+                if UserInputService.KeyboardEnabled then
+                    sendFlightKey(Enum.KeyCode.W, enabled)
+                    flightHeld = enabled
                 end
-                return true
+                if enabled then
+                    RunService:BindToRenderStep(flightForwardBind, Enum.RenderPriority.Input.Value + 1, function()
+                        if flightForward and mainEnabled then
+                            player:Move(Vector3.new(0, 0, -1), true)
+                        end
+                    end)
+                else
+                    RunService:UnbindFromRenderStep(flightForwardBind)
+                    player:Move(Vector3.zero, true)
+                end
             end
 
             local function releaseFlightInput()
+                setFlightForward(false)
                 if flightHeld then
                     sendFlightKey(Enum.KeyCode.W, false)
                     flightHeld = false
                 end
-                setFlightStick(false)
+                if stickPoint then
+                    sendFlightTouch(2, stickPoint.X, stickPoint.Y)
+                    stickPoint = nil
+                end
+                RunService:UnbindFromRenderStep(flightForwardBind)
                 RunService:UnbindFromRenderStep(flightCameraBind)
                 local cam = workspace.CurrentCamera
                 local character = player.Character
@@ -1106,9 +1121,7 @@ local pages = {
                 cam = workspace.CurrentCamera or cam
                 cam.CameraType = Enum.CameraType.Scriptable
                 cam.CameraSubject = nil
-                flightHeld = UserInputService.KeyboardEnabled
-                if flightHeld then sendFlightKey(Enum.KeyCode.W, true) end
-                if UserInputService.TouchEnabled then setFlightStick(true) end
+                setFlightForward(true)
                 local points = {}
                 for _, point in ipairs(routePoints or {}) do
                     table.insert(points, point)
@@ -1130,25 +1143,6 @@ local pages = {
                     return false, "Invalid navigation waypoint; flight cancelled safely."
                 end
 
-                local flightThrottleOn = true
-                local flightThrottleEnabled = true
-                local throttleEpoch = os.clock()
-                local function updateHalfSpeedThrottle()
-                    if not flightThrottleEnabled then return end
-                    -- 50% forward input normally; 10% within 100 studs of the
-                    -- current waypoint, which is 80% slower than normal flight.
-                    local distance = (currentTarget - root.Position).Magnitude
-                    local dutyCycle = distance <= 100 and 0.10 or 0.50
-                    local shouldHold = (os.clock() - throttleEpoch) % 0.20 < (0.20 * dutyCycle)
-                    if UserInputService.KeyboardEnabled and shouldHold ~= flightThrottleOn then
-                        sendFlightKey(Enum.KeyCode.W, shouldHold)
-                        flightHeld = shouldHold
-                    elseif UserInputService.TouchEnabled and shouldHold ~= flightThrottleOn then
-                        setFlightStick(shouldHold)
-                    end
-                    flightThrottleOn = shouldHold
-                end
-
                 local initial = currentTarget - root.Position
                 local targetAim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
                 local aim = Vector3.new(0, 1, 0)
@@ -1166,7 +1160,6 @@ local pages = {
                             cam.CameraType = Enum.CameraType.Scriptable
                             cam.CameraSubject = nil
                         end
-                        if alive() then updateHalfSpeedThrottle() end
                         if os.clock() >= liftUntil and alive() then
                             local delta = currentTarget - root.Position
                             if delta.Magnitude > 0.1 then targetAim = delta.Unit end
@@ -1193,33 +1186,36 @@ local pages = {
                     end
                     currentTarget = pointPosition
                     if type(point) == "table" and point.mode == "walk" then
-                        -- 100 BT: leave the entrance and walk to the marked inner staging point.
-                        flightThrottleEnabled = false
-                        if flightHeld then
-                            sendFlightKey(Enum.KeyCode.W, false)
-                            flightHeld = false
+                        -- 100 BT: land at the entrance, walk through to the inner
+                        -- staging point, then let the short final tween reach the pad.
+                        setFlightForward(false)
+                        if humanoid.FloorMaterial == Enum.Material.Air then
+                            jumpOnce()
+                            local landBy = os.clock() + 6
+                            while alive() and os.clock() < landBy
+                                and humanoid.FloorMaterial == Enum.Material.Air do
+                                task.wait(0.1)
+                            end
                         end
-                        setFlightStick(false)
+                        if not alive() then restore(); return false, "cancelled" end
+                        if humanoid.FloorMaterial == Enum.Material.Air then
+                            restore()
+                            return false, "Could not land at the BT entrance before walking inside."
+                        end
                         humanoid:MoveTo(pointPosition)
-                        local walkUntil = os.clock() + 8
+                        local walkUntil = os.clock() + 12
                         while alive() and os.clock() < walkUntil
                             and (pointPosition - root.Position).Magnitude > 5 do
                             RunService.Heartbeat:Wait()
                         end
+                        humanoid:MoveTo(root.Position)
                         if not alive() then restore(); return false, "cancelled" end
                         if (pointPosition - root.Position).Magnitude > 8 then
                             restore()
                             return false, "Could not walk from the BT entrance to the inside staging point."
                         end
                         if pointIndex < #points then
-                            flightThrottleEnabled = true
-                            flightThrottleOn = true
-                            throttleEpoch = os.clock()
-                            if UserInputService.KeyboardEnabled then
-                                sendFlightKey(Enum.KeyCode.W, true)
-                                flightHeld = true
-                            end
-                            if UserInputService.TouchEnabled then setFlightStick(true) end
+                            setFlightForward(true)
                         end
                     else
                         bestDistance, progressAt = math.huge, os.clock()
@@ -1273,11 +1269,11 @@ local pages = {
                 end
 
                 -- Stop forward flight at the exact target, but keep POV tracking until grounded.
+                setFlightForward(false)
                 if flightHeld then
                     sendFlightKey(Enum.KeyCode.W, false)
                     flightHeld = false
                 end
-                setFlightStick(false)
                 if alive() and humanoid.FloorMaterial == Enum.Material.Air then
                     jumpOnce()
                     local landBy = os.clock() + 6
