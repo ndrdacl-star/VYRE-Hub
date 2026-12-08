@@ -1772,14 +1772,14 @@ local pages = {
                             -- Fly to the outside entrance, land, then walk through
                             -- the gray door to the inside staging coordinate.
                             routePoints = {
-                                Vector3.new(-238, 291, 927),
+                                {position = Vector3.new(-238, 291, 927), mode = "stop"},
                                 {position = Vector3.new(-246, 291, 962), mode = "walk"},
                             }
                         elseif target[1] == "100B BT" or target[1] == "10T BT" then
                             -- These tiers use their own outside entrance, then the
                             -- same inside staging point beyond the gray door.
                             routePoints = {
-                                Vector3.new(-264, 287, 980),
+                                {position = Vector3.new(-264, 287, 980), mode = "stop"},
                                 {position = Vector3.new(-246, 291, 962), mode = "walk"},
                             }
                         end
