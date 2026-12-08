@@ -1012,6 +1012,20 @@ local pages = {
                 flightHeld = UserInputService.KeyboardEnabled
                 if flightHeld then sendFlightKey(Enum.KeyCode.W, true) end
                 if UserInputService.TouchEnabled then setFlightStick(true) end
+                local flightThrottleOn = true
+                local throttleEpoch = os.clock()
+                local function updateHalfSpeedThrottle()
+                    -- 50% duty cycle on the game's own forward input; camera steering
+                    -- remains continuous so the real in-game flight controller is used.
+                    local shouldHold = (os.clock() - throttleEpoch) % 0.20 < 0.10
+                    if UserInputService.KeyboardEnabled and shouldHold ~= flightThrottleOn then
+                        sendFlightKey(Enum.KeyCode.W, shouldHold)
+                        flightHeld = shouldHold
+                    elseif UserInputService.TouchEnabled and shouldHold ~= flightThrottleOn then
+                        setFlightStick(shouldHold)
+                    end
+                    flightThrottleOn = shouldHold
+                end
 
                 local points = {}
                 for _, point in ipairs(routePoints or {}) do
@@ -1027,6 +1041,7 @@ local pages = {
                 RunService:UnbindFromRenderStep(flightCameraBind)
                 RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Camera.Value + 1, function(dt)
                     if not alive() then return end
+                    updateHalfSpeedThrottle()
                     if os.clock() >= liftUntil then
                         local delta = currentTarget - root.Position
                         if delta.Magnitude > 0.1 then targetAim = delta.Unit end
@@ -1067,7 +1082,7 @@ local pages = {
                         bestDistance, progressAt = math.huge, os.clock()
                         while alive() do
                             local distance = (pointPosition - root.Position).Magnitude
-                            local arrivalRadius = pointIndex == #points and 35 or 7
+                            local arrivalRadius = pointIndex == #points and 35 or 4
                             if distance <= arrivalRadius then break end
                             if distance < bestDistance - 3 then
                                 bestDistance, progressAt = distance, os.clock()
@@ -1078,6 +1093,26 @@ local pages = {
                             RunService.Heartbeat:Wait()
                         end
                         if not alive() then restore(); return false, "cancelled" end
+                    end
+                    -- Required entrance/portal waypoints are reached precisely before
+                    -- the next leg starts; do not merely pass within a broad radius.
+                    if type(point) == "table" and point.mode == "stop" then
+                        local offset = (pointPosition - root.Position).Magnitude
+                        if offset > 0.5 and offset <= 35 then
+                            local waypointTween = TweenService:Create(root,
+                                TweenInfo.new(math.clamp(offset / 7, 0.5, 3), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+                                {CFrame = CFrame.new(pointPosition) * root.CFrame.Rotation})
+                            activeTravelTween = waypointTween
+                            waypointTween:Play()
+                            if waypointTween.Completed:Wait() ~= Enum.PlaybackState.Completed or not alive() then
+                                restore()
+                                return false, "cancelled at required entrance waypoint."
+                            end
+                        elseif offset > 0.5 then
+                            restore()
+                            return false, "Could not reach required entrance waypoint exactly."
+                        end
+                        RunService.Heartbeat:Wait()
                     end
                 end
 
@@ -1139,7 +1174,7 @@ local pages = {
                     local routePoints = {}
                     if selectedMain == "PSY" then
                         -- PSY portal/entry approach must be visited before its training pad.
-                        routePoints = {Vector3.new(-2302, 5561, -424)}
+                        routePoints = {{position = Vector3.new(-2302, 5561, -424), mode = "stop"}}
                     elseif selectedMain == "BT" then
                         if target[1] == "100 BT" then
                             -- User-defined 100 BT entrance, then the inside staging point.
