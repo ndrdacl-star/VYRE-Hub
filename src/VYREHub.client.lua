@@ -1385,35 +1385,33 @@ local pages = {
                     local bestDirection, bestScore = desired, -math.huge
                     for _, yaw in ipairs(yawAngles) do
                         for _, pitch in ipairs(pitchAngles) do
-                            if yaw ~= 0 or pitch == 0 then
-                                local yawOffset = math.tan(math.rad(yaw))
-                                local pitchOffset = math.tan(math.rad(pitch))
-                                local candidate = (desired + right * yawOffset + up * pitchOffset).Unit
-                                local hit
-                                local ok, result = pcall(function()
-                                    return workspace:Spherecast(
-                                        root.Position, castRadius, candidate * scanDistance, flightRayParams
+                            local yawOffset = math.tan(math.rad(yaw))
+                            local pitchOffset = math.tan(math.rad(pitch))
+                            local candidate = (desired + right * yawOffset + up * pitchOffset).Unit
+                            local hit
+                            local ok, result = pcall(function()
+                                return workspace:Spherecast(
+                                    root.Position, castRadius, candidate * scanDistance, flightRayParams
+                                )
+                            end)
+                            if ok then
+                                hit = result
+                            else
+                                local rayOk, rayResult = pcall(function()
+                                    return workspace:Raycast(
+                                        root.Position, candidate * scanDistance, flightRayParams
                                     )
                                 end)
-                                if ok then
-                                    hit = result
-                                else
-                                    local rayOk, rayResult = pcall(function()
-                                        return workspace:Raycast(
-                                            root.Position, candidate * scanDistance, flightRayParams
-                                        )
-                                    end)
-                                    if rayOk then hit = rayResult end
-                                end
-                                local clearance = hit and hit.Distance or scanDistance
-                                local alignment = candidate:Dot(desired)
-                                local continuity = candidate:Dot(aim)
-                                local score = alignment * 10 + clearance * 0.12 + continuity * 0.35
-                                if not hit then score += 100 end
-                                if score > bestScore then
-                                    bestScore = score
-                                    bestDirection = candidate
-                                end
+                                if rayOk then hit = rayResult end
+                            end
+                            local clearance = hit and hit.Distance or scanDistance
+                            local alignment = candidate:Dot(desired)
+                            local continuity = candidate:Dot(aim)
+                            local score = alignment * 10 + clearance * 0.12 + continuity * 0.35
+                            if not hit then score += 100 end
+                            if score > bestScore then
+                                bestScore = score
+                                bestDirection = candidate
                             end
                         end
                     end
