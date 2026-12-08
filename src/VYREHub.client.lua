@@ -546,10 +546,14 @@ local pages = {
             local function parseValue(raw)
                 if raw == nil then return nil end
                 raw = tostring(raw):gsub("<[^>]+>", ""):gsub(",", ""):gsub("%s+", "")
-                local number, suffix = raw:match("([%-]?[%d%.]+)([kKmMbBtTqQ]?)")
+                local number, suffix = raw:match("([%-]?[%d%.]+)([%a]*)")
                 number = tonumber(number)
                 if not number then return nil end
-                local powers = { k = 1e3, m = 1e6, b = 1e9, t = 1e12, q = 1e15 }
+                local powers = {
+                    k = 1e3, m = 1e6, b = 1e9, t = 1e12,
+                    qa = 1e15, qi = 1e18, sx = 1e21, sp = 1e24, oc = 1e27,
+                    q = 1e15,
+                }
                 return number * (powers[string.lower(suffix or "")] or 1)
             end
 
