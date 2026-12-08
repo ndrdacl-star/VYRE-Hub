@@ -964,6 +964,8 @@ local pages = {
                 {"Fist Strength Weight (FS Weight)", "FSW"},
             }, function(stat)
                 selectedSubStat = stat
+                fistWeightEnabled = subFarmEnabled and stat == "FSW"
+                lastFistTier = nil
                 farmStatus.Text = "Sub stat selected: " .. stat .. ". Sub Farm is " .. (subFarmEnabled and "ON." or "OFF.")
             end)
             settingRow("Sub Farm", "Runs the selected sub-stat only while this switch is ON.", false, function(enabled)
