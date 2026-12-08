@@ -1013,8 +1013,10 @@ local pages = {
                 if flightHeld then sendFlightKey(Enum.KeyCode.W, true) end
                 if UserInputService.TouchEnabled then setFlightStick(true) end
                 local flightThrottleOn = true
+                local flightThrottleEnabled = true
                 local throttleEpoch = os.clock()
                 local function updateHalfSpeedThrottle()
+                    if not flightThrottleEnabled then return end
                     -- 50% duty cycle on the game's own forward input; camera steering
                     -- remains continuous so the real in-game flight controller is used.
                     local shouldHold = (os.clock() - throttleEpoch) % 0.20 < 0.10
@@ -1062,6 +1064,7 @@ local pages = {
                     currentTarget = pointPosition
                     if type(point) == "table" and point.mode == "walk" then
                         -- 100 BT: leave the entrance and walk to the marked inner staging point.
+                        flightThrottleEnabled = false
                         if flightHeld then
                             sendFlightKey(Enum.KeyCode.W, false)
                             flightHeld = false
@@ -1077,6 +1080,16 @@ local pages = {
                         if (pointPosition - root.Position).Magnitude > 8 then
                             restore()
                             return false, "Could not walk from the BT entrance to the inside staging point."
+                        end
+                        if pointIndex < #points then
+                            flightThrottleEnabled = true
+                            flightThrottleOn = true
+                            throttleEpoch = os.clock()
+                            if UserInputService.KeyboardEnabled then
+                                sendFlightKey(Enum.KeyCode.W, true)
+                                flightHeld = true
+                            end
+                            if UserInputService.TouchEnabled then setFlightStick(true) end
                         end
                     else
                         bestDistance, progressAt = math.huge, os.clock()
