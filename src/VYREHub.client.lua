@@ -71,9 +71,36 @@ local shell = create("Frame", {
     BackgroundColor3 = COLORS.Background,
     BorderSizePixel = 0,
     ClipsDescendants = true,
+    Visible = false,
 }, gui)
 corner(shell, 22)
-stroke(shell, COLORS.Crimson, 0.35)
+stroke(shell, COLORS.Violet, 0.25)
+
+local bubble = create("TextButton", {
+    Name = "VYREBubble",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.88, 0, 0.72, 0),
+    Size = UDim2.fromOffset(58, 58),
+    BackgroundColor3 = COLORS.Panel,
+    BorderSizePixel = 0,
+    Text = "V",
+    TextColor3 = COLORS.Text,
+    Font = Enum.Font.GothamBlack,
+    TextSize = 25,
+    AutoButtonColor = false,
+    Visible = true,
+}, gui)
+corner(bubble, 29)
+stroke(bubble, COLORS.Violet, 0.05)
+local bubbleGradient = create("UIGradient", {
+    Color = ColorSequence.new(COLORS.Violet, COLORS.Crimson),
+    Rotation = 45,
+}, bubble)
+bubble.MouseButton1Click:Connect(function()
+    bubble.Visible = false
+    shell.Visible = true
+    fitToScreen()
+end)
 
 local scale = create("UIScale", { Scale = 1 }, shell)
 local function fitToScreen()
@@ -156,8 +183,10 @@ local close = create("TextButton", {
     AutoButtonColor = false,
 }, header)
 corner(close, 10)
+close.Text = "−"
 close.MouseButton1Click:Connect(function()
-    gui.Enabled = false
+    shell.Visible = false
+    bubble.Visible = true
 end)
 
 -- Sidebar
@@ -698,6 +727,7 @@ local pages = {
                     {"1M BT Chain Area", Vector3.new(-2305, 976, 1074), 200e21},
                 },
             }
+            -- Main Farm is intentionally single-select: exactly one stat at a time.
             local mainOptions = {
                 {"Fist Strength", "FS"}, {"Body Toughness", "BT"},
                 {"Psychic Power", "PSY"}, {"Body Chains", "BC"},
