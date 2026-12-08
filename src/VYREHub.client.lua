@@ -686,6 +686,268 @@ local pages = {
             sectionCard("FARMING STATUS", "Stat selection is ready. The actual farming controller still needs to be connected.", pageBody)
         end,
     },
+    ["Player Stats"] = {
+        subtitle = "View your stats and other players' replicated stats live.",
+        render = function()
+            local statKeys = {
+                { Key = "FS", Name = "Fist Strength", Aliases = {"fiststrength", "fist", "strength", "fs"}, GuiKey = "FS" },
+                { Key = "BT", Name = "Body Toughness", Aliases = {"bodytoughness", "toughness", "body", "bt"}, GuiKey = "BT" },
+                { Key = "PSY", Name = "Psychic Power", Aliases = {"psychicpower", "psychic", "psy", "pp"}, GuiKey = "PP" },
+                { Key = "MS", Name = "Movement Speed", Aliases = {"movementspeed", "movespeed", "speed", "ms"}, GuiKey = "MS" },
+                { Key = "JF", Name = "Jump Force", Aliases = {"jumpforce", "jump", "jf"}, GuiKey = "JF" },
+            }
+            local selectedPlayer = player
+            local statLabels = {}
+
+            local function parseLiveValue(object)
+                if not object then return nil end
+                local raw
+                if object:IsA("NumberValue") or object:IsA("IntValue") then
+                    return tonumber(object.Value)
+                elseif object:IsA("StringValue") then
+                    raw = object.Value
+                elseif object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+                    raw = object.Text
+                else
+                    return nil
+                end
+                raw = tostring(raw):gsub("<[^>]+>", ""):gsub(",", ""):gsub("%s+", "")
+                local number, suffix = raw:match("([%-]?[%d%.]+)([kKmMbBtTqQ]?)")
+                number = tonumber(number)
+                if not number then return nil end
+                local powers = { k = 1e3, m = 1e6, b = 1e9, t = 1e12, q = 1e15 }
+                return number * (powers[string.lower(suffix or "")] or 1)
+            end
+
+            local function formatLiveValue(value)
+                if value == nil then return "Unavailable" end
+                if math.abs(value) >= 1e12 then return string.format("%.2fT", value / 1e12) end
+                if math.abs(value) >= 1e9 then return string.format("%.2fB", value / 1e9) end
+                if math.abs(value) >= 1e6 then return string.format("%.2fM", value / 1e6) end
+                if math.abs(value) >= 1e3 then return string.format("%.2fK", value / 1e3) end
+                return tostring(math.floor(value * 100 + 0.5) / 100)
+            end
+
+            local function readFromContainers(target, stat)
+                local containers = {
+                    target:FindFirstChild("leaderstats"),
+                    target:FindFirstChild("Stats"),
+                    target:FindFirstChild("Data"),
+                    target:FindFirstChild("PlayerStats"),
+                    target:FindFirstChild("Values"),
+                }
+                for _, exactPass in ipairs({true, false}) do
+                    for _, container in ipairs(containers) do
+                        if container then
+                            for _, object in ipairs(container:GetDescendants()) do
+                                local objectName = string.lower(object.Name)
+                                for _, alias in ipairs(stat.Aliases) do
+                                    if (exactPass and objectName == alias) or (not exactPass and string.find(objectName, alias, 1, true)) then
+                                        local value = parseLiveValue(object)
+                                        if value ~= nil then return value end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                for attributeName, attributeValue in pairs(target:GetAttributes()) do
+                    local name = string.lower(attributeName)
+                    for _, alias in ipairs(stat.Aliases) do
+                        if name == alias or string.find(name, alias, 1, true) then
+                            if type(attributeValue) == "number" then return attributeValue end
+                            if type(attributeValue) == "string" then
+                                local value = parseLiveValue({IsA = function() return "StringValue" end, Value = attributeValue})
+                                if value ~= nil then return value end
+                            end
+                        end
+                    end
+                end
+                local humanoid = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+                if humanoid and stat.Key == "MS" then return humanoid.WalkSpeed end
+                if humanoid and stat.Key == "JF" then return humanoid.UseJumpPower and humanoid.JumpPower or humanoid.JumpHeight end
+                return nil
+            end
+
+            local function readOwnGuiStat(stat)
+                local pg = player:FindFirstChild("PlayerGui")
+                local screen = pg and pg:FindFirstChild("ScreenGui")
+                local menu = screen and screen:FindFirstChild("MenuFrame")
+                local info = menu and menu:FindFirstChild("InfoFrame")
+                local label = info and info:FindFirstChild(stat.GuiKey .. "Txt")
+                local value = parseLiveValue(label)
+                if value ~= nil then return value end
+                if pg then
+                    local caption = string.lower(stat.Name)
+                    for _, object in ipairs(pg:GetDescendants()) do
+                        if object:IsA("TextLabel") and #object.Text < 100 then
+                            local text = string.lower(object.Text:gsub("<[^>]+>", ""))
+                            if string.find(text, caption, 1, true) and string.find(text, ":", 1, true) then
+                                value = parseLiveValue(object)
+                                if value ~= nil then return value end
+                            end
+                        end
+                    end
+                end
+                return nil
+            end
+
+            local playerCard = create("Frame", {
+                Size = UDim2.new(1, -4, 0, 164),
+                BackgroundColor3 = COLORS.Panel,
+                BorderSizePixel = 0,
+                LayoutOrder = 1,
+            }, pageBody)
+            corner(playerCard, 16)
+            stroke(playerCard, COLORS.Stroke, 0.35)
+            create("TextLabel", {
+                Position = UDim2.fromOffset(14, 10),
+                Size = UDim2.new(1, -28, 0, 18),
+                BackgroundTransparency = 1,
+                Text = "PLAYERS IN THIS SERVER",
+                TextColor3 = COLORS.Pink,
+                Font = Enum.Font.GothamBold,
+                TextSize = 11,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }, playerCard)
+            local playerList = create("ScrollingFrame", {
+                Position = UDim2.fromOffset(10, 34),
+                Size = UDim2.new(1, -20, 1, -44),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = COLORS.Crimson,
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                CanvasSize = UDim2.new(),
+            }, playerCard)
+            create("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, playerList)
+
+            local statsCard = create("Frame", {
+                Size = UDim2.new(1, -4, 0, 224),
+                BackgroundColor3 = COLORS.Panel,
+                BorderSizePixel = 0,
+                LayoutOrder = 2,
+            }, pageBody)
+            corner(statsCard, 16)
+            stroke(statsCard, COLORS.Stroke, 0.35)
+            local selectedLabel = create("TextLabel", {
+                Position = UDim2.fromOffset(14, 10),
+                Size = UDim2.new(1, -28, 0, 20),
+                BackgroundTransparency = 1,
+                Text = "LIVE STATS • " .. player.DisplayName .. " (YOU)",
+                TextColor3 = COLORS.Pink,
+                Font = Enum.Font.GothamBold,
+                TextSize = 11,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+            }, statsCard)
+            create("TextLabel", {
+                Position = UDim2.fromOffset(14, 31),
+                Size = UDim2.new(1, -28, 0, 16),
+                BackgroundTransparency = 1,
+                Text = "Values refresh continuously while stats change.",
+                TextColor3 = COLORS.Muted,
+                Font = Enum.Font.Gotham,
+                TextSize = 9,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }, statsCard)
+            for index, stat in ipairs(statKeys) do
+                local row = create("Frame", {
+                    Position = UDim2.fromOffset(10, 54 + (index - 1) * 32),
+                    Size = UDim2.new(1, -20, 0, 27),
+                    BackgroundColor3 = COLORS.PanelAlt,
+                    BorderSizePixel = 0,
+                }, statsCard)
+                corner(row, 9)
+                create("TextLabel", {
+                    Position = UDim2.fromOffset(9, 0),
+                    Size = UDim2.new(0.55, -9, 1, 0),
+                    BackgroundTransparency = 1,
+                    Text = stat.Name .. " (" .. stat.Key .. ")",
+                    TextColor3 = COLORS.Text,
+                    Font = Enum.Font.GothamSemibold,
+                    TextSize = 9,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                }, row)
+                statLabels[stat.Key] = create("TextLabel", {
+                    Position = UDim2.new(0.55, 0, 0, 0),
+                    Size = UDim2.new(0.45, -9, 1, 0),
+                    BackgroundTransparency = 1,
+                    Text = "--",
+                    TextColor3 = COLORS.Pink,
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 10,
+                    TextXAlignment = Enum.TextXAlignment.Right,
+                }, row)
+            end
+
+            local function updateStats()
+                if not selectedPlayer or selectedPlayer.Parent ~= Players then return end
+                selectedLabel.Text = "LIVE STATS • " .. selectedPlayer.DisplayName .. (selectedPlayer == player and " (YOU)" or " (@" .. selectedPlayer.Name .. ")")
+                for _, stat in ipairs(statKeys) do
+                    local value
+                    if selectedPlayer == player then
+                        value = readOwnGuiStat(stat) or readFromContainers(player, stat)
+                    else
+                        value = readFromContainers(selectedPlayer, stat)
+                    end
+                    statLabels[stat.Key].Text = value ~= nil and formatLiveValue(value) or (selectedPlayer == player and "Unavailable" or "Not Replicated")
+                end
+            end
+
+            local function selectTarget(target)
+                selectedPlayer = target
+                updateStats()
+                for _, button in ipairs(playerList:GetChildren()) do
+                    if button:IsA("TextButton") then
+                        local active = button:GetAttribute("TargetUserId") == target.UserId
+                        tween(button, {BackgroundColor3 = active and COLORS.PanelAlt or COLORS.Background}, 0.12)
+                    end
+                end
+            end
+
+            local function rebuildPlayers()
+                for _, child in ipairs(playerList:GetChildren()) do
+                    if child:IsA("TextButton") then child:Destroy() end
+                end
+                local roster = Players:GetPlayers()
+                table.sort(roster, function(a, b) return string.lower(a.DisplayName) < string.lower(b.DisplayName) end)
+                for index, target in ipairs(roster) do
+                    local button = create("TextButton", {
+                        Name = "Player_" .. target.UserId,
+                        Size = UDim2.new(1, 0, 0, 28),
+                        BackgroundColor3 = target == selectedPlayer and COLORS.PanelAlt or COLORS.Background,
+                        Text = target.DisplayName .. (target == player and "  (YOU)" or "  (@" .. target.Name .. ")"),
+                        TextColor3 = target == selectedPlayer and COLORS.Pink or COLORS.Text,
+                        Font = Enum.Font.GothamSemibold,
+                        TextSize = 9,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        AutoButtonColor = false,
+                        LayoutOrder = index,
+                    }, playerList)
+                    button:SetAttribute("TargetUserId", target.UserId)
+                    corner(button, 9)
+                    button.MouseButton1Click:Connect(function() selectTarget(target) end)
+                end
+            end
+
+            rebuildPlayers()
+            updateStats()
+            Players.PlayerAdded:Connect(function()
+                if page.Parent and pageBody.Parent then rebuildPlayers() end
+            end)
+            Players.PlayerRemoving:Connect(function(leaving)
+                if selectedPlayer == leaving then selectedPlayer = player end
+                if page.Parent and pageBody.Parent then rebuildPlayers(); updateStats() end
+            end)
+            task.spawn(function()
+                while gui.Parent and pageBody.Parent and activePage == "Player Stats" do
+                    updateStats()
+                    task.wait(0.35)
+                end
+            end)
+        end,
+    },
     Navigation = {
         subtitle = "Movement and area navigation controls.",
         render = function()
@@ -726,7 +988,7 @@ local function showPage(name)
     end
 end
 
-local order = { "Home", "Combat", "Farming", "Navigation", "Settings" }
+local order = { "Home", "Combat", "Farming", "Player Stats", "Navigation", "Settings" }
 for index, name in ipairs(order) do
     local button = create("TextButton", {
         Name = name,
