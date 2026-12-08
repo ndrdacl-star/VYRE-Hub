@@ -935,6 +935,15 @@ local pages = {
                     menu.Size = UDim2.fromOffset(menuWidth, menuHeight)
                 end
 
+                -- The popup lives in the ScreenGui, so keep it synchronized with
+                -- its selector whenever the scrolling page moves.
+                pageBody:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+                    if menu.Visible then placeMenu() end
+                end)
+                pick:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+                    if menu.Visible then placeMenu() end
+                end)
+
                 pick.Activated:Connect(function()
                     if menu.Visible then
                         menu.Visible = false
@@ -1355,6 +1364,10 @@ local pages = {
                     return nil
                 end
 
+                -- These locals must be declared before findFlightDirection so the
+                -- steering closure reads the live flight aim vectors, not globals.
+                local targetAim, aim
+
                 -- Flight uses 3D spherecast steering rather than ground navmesh
                 -- pathfinding. It scans around blocked headings and smoothly turns
                 -- the existing in-game flight camera/input toward a clear direction.
@@ -1426,8 +1439,8 @@ local pages = {
                 end
 
                 local initial = currentTarget - root.Position
-                local targetAim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
-                local aim = Vector3.new(0, 1, 0)
+                targetAim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
+                aim = Vector3.new(0, 1, 0)
                 local liftUntil = os.clock() + 1.7
                 local bestDistance, progressAt = math.huge, os.clock()
                 RunService:UnbindFromRenderStep(flightCameraBind)
@@ -1504,7 +1517,20 @@ local pages = {
                             end
                             local distance = (pointPosition - root.Position).Magnitude
                             local arrivalRadius = pointIndex == #points and 35 or 4
-                            if distance <= arrivalRadius then break end
+                            if distance <= arrivalRadius then
+                                setFlightForward(false)
+                                break
+                            end
+
+                            -- Match the requested flight throttle: half input normally,
+                            -- then only 10% forward input inside 100 studs of a waypoint.
+                            local dutyCycle = distance <= 100 and 0.10 or 0.50
+                            local cycleDuration = 1
+                            local shouldMove = (os.clock() % cycleDuration) < dutyCycle
+                            if shouldMove ~= flightForward then
+                                setFlightForward(shouldMove)
+                            end
+
                             if distance < bestDistance - 3 then
                                 bestDistance, progressAt = distance, os.clock()
                             elseif os.clock() - progressAt > 9 then
