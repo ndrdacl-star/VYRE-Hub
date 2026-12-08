@@ -384,7 +384,7 @@ local function discordCard(parent, position, size)
         Position = UDim2.fromOffset(15, 65),
         Size = UDim2.new(1, -30, 0, 27),
         BackgroundColor3 = COLORS.Crimson,
-        Text = "OPEN DISCORD",
+        Text = "COPY LINK",
         TextColor3 = COLORS.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 9,
@@ -394,7 +394,23 @@ local function discordCard(parent, position, size)
     join.MouseEnter:Connect(function() tween(join, { BackgroundColor3 = COLORS.Pink }, 0.15) end)
     join.MouseLeave:Connect(function() tween(join, { BackgroundColor3 = COLORS.Crimson }, 0.15) end)
     join.MouseButton1Click:Connect(function()
-        pcall(function() GuiService:OpenBrowserWindow("https://discord.gg/gJBqkcGbj") end)
+        local copied = false
+        if typeof(setclipboard) == "function" then
+            copied = pcall(setclipboard, "https://discord.gg/gJBqkcGbj")
+        elseif typeof(toclipboard) == "function" then
+            copied = pcall(toclipboard, "https://discord.gg/gJBqkcGbj")
+        end
+        if copied then
+            join.Text = "COPIED!"
+            task.delay(1.5, function()
+                if join.Parent then join.Text = "COPY LINK" end
+            end)
+        else
+            join.Text = "CLIPBOARD UNSUPPORTED"
+            task.delay(1.5, function()
+                if join.Parent then join.Text = "COPY LINK" end
+            end)
+        end
     end)
     introCard(card, 0.12)
     return card
