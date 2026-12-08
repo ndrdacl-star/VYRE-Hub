@@ -981,7 +981,8 @@ local pages = {
                 if string.find(name, "iii", 1, true) or string.find(name, "3", 1, true) then return 3 end
                 if string.find(name, "ii", 1, true) or string.find(name, "2", 1, true)
                     or string.find(name, "body lock", 1, true) then return 2 end
-                if string.find(name, " i", 1, true) or string.match(name, "chain%s*1") then return 1 end
+                if string.find(name, " i", 1, true) or string.match(name, "chain%s*1")
+                    or name == "chain" or name == "body chain" then return 1 end
                 return nil
             end
             local function availableChainTools()
@@ -1787,6 +1788,14 @@ local pages = {
                     local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
                     local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
                     if not rootNow or not humanoid then farmStatus.Text = "Main Farm: character unavailable."; return end
+
+                    if selectedMain ~= "BC" then
+                        local hasEquippedChain = false
+                        for _, item in ipairs(characterNow:GetChildren()) do
+                            if chainTierFromTool(item) then hasEquippedChain = true; break end
+                        end
+                        if hasEquippedChain then humanoid:UnequipTools() end
+                    end
 
                     if selectedMain == "BC" then
                         if not selectedChainTier or not selectedChainTool or not selectedChainTool.Parent then
