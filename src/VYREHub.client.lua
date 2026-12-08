@@ -74,7 +74,11 @@ local shell = create("Frame", {
     Visible = false,
 }, gui)
 corner(shell, 22)
-stroke(shell, COLORS.Violet, 0.25)
+stroke(shell, COLORS.Violet, 0.18)
+create("UIGradient", {
+    Color = ColorSequence.new(Color3.fromRGB(12, 7, 22), Color3.fromRGB(25, 9, 34)),
+    Rotation = 35,
+}, shell)
 
 local bubble = create("TextButton", {
     Name = "VYREBubble",
@@ -92,6 +96,7 @@ local bubble = create("TextButton", {
 }, gui)
 corner(bubble, 29)
 stroke(bubble, COLORS.Violet, 0.05)
+create("UIStroke", {Color = COLORS.Pink, Transparency = 0.55, Thickness = 2}, bubble)
 local bubbleGradient = create("UIGradient", {
     Color = ColorSequence.new(COLORS.Violet, COLORS.Crimson),
     Rotation = 45,
@@ -453,6 +458,16 @@ local function settingRow(title, description, initial, onChanged)
     }, pageBody)
     corner(row, 13)
     stroke(row, COLORS.Stroke, 0.45)
+    create("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(29, 14, 42), COLORS.Panel),
+        Rotation = 12,
+    }, row)
+    create("Frame", {
+        Position = UDim2.fromOffset(0, 12),
+        Size = UDim2.new(0, 2, 0, 40),
+        BackgroundColor3 = COLORS.Violet,
+        BorderSizePixel = 0,
+    }, row)
 
     create("TextLabel", {
         Position = UDim2.fromOffset(14, 10),
@@ -486,6 +501,11 @@ local function settingRow(title, description, initial, onChanged)
         AutoButtonColor = false,
     }, row)
     corner(toggle, 20)
+    stroke(toggle, enabled and COLORS.Pink or COLORS.Stroke, 0.35)
+    local toggleGradient = create("UIGradient", {
+        Color = ColorSequence.new(enabled and COLORS.Violet or COLORS.Off, enabled and COLORS.Crimson or COLORS.PanelAlt),
+        Rotation = 0,
+    }, toggle)
 
     local knob = create("Frame", {
         Position = enabled and UDim2.new(1, -20, 0, 3) or UDim2.fromOffset(3, 3),
@@ -497,7 +517,8 @@ local function settingRow(title, description, initial, onChanged)
 
     toggle.MouseButton1Click:Connect(function()
         enabled = not enabled
-        tween(toggle, { BackgroundColor3 = enabled and COLORS.Crimson or COLORS.Off })
+        tween(toggle, { BackgroundColor3 = enabled and COLORS.Violet or COLORS.Off })
+        toggleGradient.Color = ColorSequence.new(enabled and COLORS.Violet or COLORS.Off, enabled and COLORS.Crimson or COLORS.PanelAlt)
         tween(knob, { Position = enabled and UDim2.new(1, -20, 0, 3) or UDim2.fromOffset(3, 3) })
         if onChanged then onChanged(enabled) end
     end)
