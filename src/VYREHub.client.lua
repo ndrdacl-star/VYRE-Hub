@@ -724,7 +724,7 @@ local pages = {
             corner(farmStatus, 10)
             stroke(farmStatus, COLORS.Stroke, 0.35)
 
-            sectionCard("MAIN FARM", "Select a stat and training area, then start or stop the farm. Auto Best Area upgrades within the selected stat.", pageBody)
+            sectionCard("MAIN FARM", "Choose the stat you want to train. VYRE automatically finds the highest area you currently qualify for and navigates there.", pageBody)
             local areaOptions = {
                 FS = {
                     {"Stone", Vector3.new(408, 272, 984), 0},
@@ -768,7 +768,7 @@ local pages = {
                 {"Psychic Power", "PSY"}, {"Body Chains", "BC"},
             }
             local selectedMain, selectedArea = "FS", 1
-            local mainEnabled, autoBestArea, flyToArea = false, false, true
+            local mainEnabled = false
             local travelToken = 0
             local function currentAreaList()
                 return areaOptions[selectedMain] or areaOptions.FS
@@ -849,19 +849,25 @@ local pages = {
                 return row
             end
 
-            local areaButton = create("TextButton", {
-                Size = UDim2.new(1, -4, 0, 36), BackgroundColor3 = COLORS.Background,
-                BorderSizePixel = 0, Text = "AREA: Stone  •  tap to cycle",
-                TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold,
-                TextSize = 10, AutoButtonColor = false,
-            }, pageBody)
-            corner(areaButton, 10)
-            stroke(areaButton, COLORS.Stroke, 0.5)
+            local function bestEligibleAreaIndex()
+                local list = currentAreaList()
+                local statKey = selectedMain == "BC" and "BT" or selectedMain
+                local value = readStat(statKey)
+                local bestIndex, bestRequirement = 1, -math.huge
+                if value ~= nil then
+                    for index, option in ipairs(list) do
+                        local requirement = option[3] or 0
+                        if value >= requirement and requirement > bestRequirement then
+                            bestIndex, bestRequirement = index, requirement
+                        end
+                    end
+                end
+                return bestIndex
+            end
             local function updateAreaLabel()
                 local list = currentAreaList()
-                selectedArea = math.clamp(selectedArea, 1, #list)
-                areaButton.Text = "AREA: " .. list[selectedArea][1] .. "  •  tap to cycle"
-                updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • " .. list[selectedArea][1])
+                selectedArea = bestEligibleAreaIndex()
+                updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • AUTO: " .. list[selectedArea][1])
             end
             local activeTravelTween
             local flightHeld, stickPoint = false, nil
@@ -1008,19 +1014,26 @@ local pages = {
                 if UserInputService.TouchEnabled then setFlightStick(true) end
 
                 local initial = destination - root.Position
-                local aim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
+                local targetAim = initial.Magnitude > 0.1 and initial.Unit or cam.CFrame.LookVector
+                local aim = Vector3.new(0, 1, 0)
+                local liftUntil = os.clock() + 1.7
                 local bestDistance, progressAt = math.huge, os.clock()
                 RunService:UnbindFromRenderStep(flightCameraBind)
                 RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Camera.Value + 1, function(dt)
                     if not alive() then return end
-                    local delta = destination - root.Position
-                    if delta.Magnitude > 0.1 then
-                        aim = aim:Lerp(delta.Unit, math.min(1, dt * 7))
-                        if aim.Magnitude > 0.01 then aim = aim.Unit end
+                    if os.clock() >= liftUntil then
+                        local delta = destination - root.Position
+                        if delta.Magnitude > 0.1 then targetAim = delta.Unit end
+                        aim = aim:Lerp(targetAim, math.min(1, dt * 7))
                     end
+                    if aim.Magnitude > 0.01 then aim = aim.Unit end
                     local cameraPosition = root.Position - aim * 16 + Vector3.new(0, 3, 0)
                     cam.CFrame = CFrame.lookAt(cameraPosition, cameraPosition + aim)
                 end)
+                -- Hold the game's real flight input while looking upward for 1.7 seconds.
+                while alive() and os.clock() < liftUntil do
+                    RunService.Heartbeat:Wait()
+                end
 
                 while alive() do
                     local distance = (destination - root.Position).Magnitude
@@ -1087,17 +1100,8 @@ local pages = {
                     local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
                     local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
                     if not rootNow or not humanoid then farmStatus.Text = "Main Farm: character unavailable."; return end
-                    local arrived, reason
-                    if flyToArea then
-                        farmStatus.Text = "Main Farm: activating the game's flight..."
-                        arrived, reason = gameFlightTo(rootNow, humanoid, destination, token)
-                    else
-                        local distance = (rootNow.Position - destination).Magnitude
-                        local duration = math.clamp(distance / 180, 1, 18)
-                        activeTravelTween = TweenService:Create(rootNow, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = CFrame.new(destination)})
-                        activeTravelTween:Play()
-                        arrived = activeTravelTween.Completed:Wait() == Enum.PlaybackState.Completed
-                    end
+                    farmStatus.Text = "Main Farm: activating game flight, climbing, then locking onto destination..."
+                    local arrived, reason = gameFlightTo(rootNow, humanoid, destination, token)
                     activeTravelTween = nil
                     if token ~= travelToken or not mainEnabled then releaseFlightInput(); return end
                     if not arrived then farmStatus.Text = "Main Farm: " .. (reason or "travel stopped."); return end
@@ -1105,17 +1109,13 @@ local pages = {
                     updateAreaLabel()
                 end)
             end
-            areaButton.MouseButton1Click:Connect(function()
-                selectedArea = selectedArea % #currentAreaList() + 1
-                updateAreaLabel()
-                if mainEnabled then travelToArea() end
-            end)
             selectorRow("Farm Main", "Fist Strength (FS)", mainOptions, function(stat)
-                selectedMain, selectedArea = stat, 1
+                selectedMain = stat
+                selectedArea = bestEligibleAreaIndex()
                 updateAreaLabel()
                 if mainEnabled then travelToArea() end
             end)
-            settingRow("Main Farm", "Start/stop travel and farming at the selected stat area.", false, function(enabled)
+            settingRow("Main Farm", "Start/stop automatic area selection and travel for the selected stat.", false, function(enabled)
                 if enabled then
                     mainEnabled = true
                     updateAreaLabel()
@@ -1124,24 +1124,12 @@ local pages = {
                     stopMainFarm()
                 end
             end)
-            settingRow("Fly to Stat Area", "Use an upward clearance lift before smooth travel to the area.", true, function(enabled)
-                flyToArea = enabled
-            end)
-            settingRow("Auto Best Area", "Move to the highest area whose displayed stat requirement you meet.", false, function(enabled)
-                autoBestArea = enabled
-            end)
             task.spawn(function()
                 while gui.Parent do
                     task.wait(5)
-                    if mainEnabled and autoBestArea then
-                        local key = selectedMain == "BC" and "BT" or selectedMain
-                        local value = readStat(key)
-                        local list = currentAreaList()
-                        local best = selectedArea
-                        for index, option in ipairs(list) do
-                            if value and value >= option[3] then best = index end
-                        end
-                        if best > selectedArea then
+                    if mainEnabled then
+                        local best = bestEligibleAreaIndex()
+                        if best ~= selectedArea then
                             selectedArea = best
                             updateAreaLabel()
                             travelToArea()
