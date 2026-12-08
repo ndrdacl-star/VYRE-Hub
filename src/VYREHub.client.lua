@@ -771,6 +771,7 @@ local pages = {
             local mainEnabled = false
             local travelToken = 0
             local function currentAreaList()
+                if selectedMain == "BC" then return areaOptions.BT end
                 return areaOptions[selectedMain] or areaOptions.FS
             end
             local function updateMainStatus(message)
@@ -958,10 +959,69 @@ local pages = {
                 search:GetPropertyChangedSignal("Text"):Connect(filterOptions)
                 return row
             end
+            -- Body Chain requirements are area-specific, not just chain unlock levels.
+            -- Values are from the current SPTS wiki table (BT required to gain with a chain).
+            local chainAreaRequirements = {
+                {25e12, 60e15, 150e18, 399.9e21},       -- Ice Bath
+                {66.25e12, 159e15, 397.5e18, 1.059e24}, -- Fire Bath
+                {175.5e12, 421.3e15, 1.053e21, 2.808e24}, -- Iceberg
+                {465.2e12, 1.116e18, 2.791e21, 7.443e24}, -- Tornado
+                {1.232e15, 2.958e18, 7.397e21, 19.72e24}, -- Volcano
+                {3.267e15, 7.841e18, 19.60e21, 52.27e24}, -- Hell Fire Pit
+                {8.657e15, 20.77e18, 51.94e21, 138.5e24}, -- Green Acid Pool
+                {22.94e15, 55.06e18, 137.6e21, 367e24}, -- Red Acid Pool
+            }
+            local chainRoman = {"I", "II", "III", "IV"}
+            local selectedChainTier, selectedChainTool
+            local function chainTierFromTool(tool)
+                if not tool or not tool:IsA("Tool") then return nil end
+                local name = string.lower(tool.Name)
+                if not string.find(name, "chain", 1, true) then return nil end
+                if string.find(name, "iv", 1, true) or string.find(name, "4", 1, true) then return 4 end
+                if string.find(name, "iii", 1, true) or string.find(name, "3", 1, true) then return 3 end
+                if string.find(name, "ii", 1, true) or string.find(name, "2", 1, true)
+                    or string.find(name, "body lock", 1, true) then return 2 end
+                if string.find(name, " i", 1, true) or string.match(name, "chain%s*1") then return 1 end
+                return nil
+            end
+            local function availableChainTools()
+                local found = {}
+                local character = player.Character
+                local backpack = player:FindFirstChildOfClass("Backpack")
+                for _, container in ipairs({character, backpack}) do
+                    if container then
+                        for _, item in ipairs(container:GetChildren()) do
+                            local tier = chainTierFromTool(item)
+                            if tier and not found[tier] then found[tier] = item end
+                        end
+                    end
+                end
+                return found
+            end
             local function bestEligibleAreaIndex()
                 local list = currentAreaList()
                 local statKey = selectedMain == "BC" and "BT" or selectedMain
                 local value = readStat(statKey)
+                if selectedMain == "BC" then
+                    selectedChainTier, selectedChainTool = nil, nil
+                    if value == nil then return 1 end
+                    local ownedChains = availableChainTools()
+                    -- Prefer the strongest chain that can actually train in at least one area.
+                    for tier = 4, 1, -1 do
+                        local tool = ownedChains[tier]
+                        if tool then
+                            local bestArea = nil
+                            for areaIndex, requirements in ipairs(chainAreaRequirements) do
+                                if value >= requirements[tier] then bestArea = areaIndex end
+                            end
+                            if bestArea then
+                                selectedChainTier, selectedChainTool = tier, tool
+                                return bestArea
+                            end
+                        end
+                    end
+                    return 1
+                end
                 local bestIndex, bestRequirement = 1, -math.huge
                 if value ~= nil then
                     for index, option in ipairs(list) do
@@ -976,7 +1036,13 @@ local pages = {
             local function updateAreaLabel()
                 local list = currentAreaList()
                 selectedArea = bestEligibleAreaIndex()
-                updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • AUTO: " .. list[selectedArea][1])
+                local areaLabel = list[selectedArea][1]
+                if selectedMain == "BC" then
+                    areaLabel = selectedChainTier
+                        and ("Chain " .. chainRoman[selectedChainTier] .. " • " .. areaLabel)
+                        or "No owned chain meets an area requirement"
+                end
+                updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • AUTO: " .. areaLabel)
             end
             local activeTravelTween
             -- Ground navigation is kept separate from game flight. This is the
@@ -1387,7 +1453,7 @@ local pages = {
                             root.Position, castRadius, desired * scanDistance, flightRayParams
                         )
                     end)
-                    if directOk and not directHit then return desired end
+                    if directOk and not directHit then return desired, scanDistance, true end
 
                     local referenceUp = math.abs(desired:Dot(Vector3.yAxis)) > 0.92
                         and Vector3.new(0, 0, 1) or Vector3.yAxis
@@ -1398,7 +1464,7 @@ local pages = {
                         {-80, 0}, {80, 0}, {0, -25}, {0, 25}, {0, -45}, {0, 45},
                         {-35, -25}, {-35, 25}, {35, -25}, {35, 25},
                     }
-                    local bestDirection, bestScore = desired, -math.huge
+                    local bestDirection, bestScore, bestClearance = desired, -math.huge, 0
                     for _, angles in ipairs(scanAngles) do
                         local yawOffset = math.tan(math.rad(angles[1]))
                         local pitchOffset = math.tan(math.rad(angles[2]))
@@ -1427,9 +1493,10 @@ local pages = {
                         if score > bestScore then
                             bestScore = score
                             bestDirection = candidate
+                            bestClearance = clearance
                         end
                     end
-                    return bestDirection
+                    return bestDirection, bestClearance, bestClearance >= 8
                 end
 
                 local currentTarget = resolvePoint(points[1])
@@ -1510,10 +1577,26 @@ local pages = {
                         bestDistance, progressAt = math.huge, os.clock()
                         local lastMotionPosition, lastMotionAt = root.Position, os.clock()
                         local nextSteeringUpdate = 0
+                        local blockedSince = nil
                         while alive() do
                             if os.clock() >= nextSteeringUpdate then
-                                targetAim = findFlightDirection(pointPosition)
+                                local safeDirection, clearance, corridorClear = findFlightDirection(pointPosition)
+                                if clearance and clearance > 3 then targetAim = safeDirection end
+                                if corridorClear then
+                                    blockedSince = nil
+                                    if not flightForward then setFlightForward(true) end
+                                else
+                                    if not blockedSince then blockedSince = os.clock() end
+                                    -- Release forward input while all scanned headings are obstructed.
+                                    -- Keep scanning so the camera can steer toward a newly clear
+                                    -- up/down/left/right corridor without pushing into the obstacle.
+                                    setFlightForward(false)
+                                end
                                 nextSteeringUpdate = os.clock() + 0.18
+                            end
+                            if blockedSince and os.clock() - blockedSince > 5 then
+                                restore()
+                                return false, "No safe flight corridor found around the obstacle; stopped without forcing through."
                             end
                             local distance = (pointPosition - root.Position).Magnitude
                             local arrivalRadius = pointIndex == #points and 35 or 4
@@ -1522,11 +1605,9 @@ local pages = {
                                 break
                             end
 
-                            -- Keep the game's real flight input continuously held.
-                            -- Do not pulse/toggle forward input to simulate a speed change.
-                            if not flightForward then
-                                setFlightForward(true)
-                            end
+                            -- Keep the game's real flight input continuously held only when
+                            -- the obstacle scanner has found a clear corridor. No tap-tap pulses.
+                            
 
                             if distance < bestDistance - 3 then
                                 bestDistance, progressAt = distance, os.clock()
@@ -1610,6 +1691,53 @@ local pages = {
                 farmStatus.Text = "Main Farm stopped."
                 updateAreaLabel()
             end
+            local function findMainTrainingTool(statKey, character)
+                local backpack = player:FindFirstChildOfClass("Backpack")
+                local containers = {character, backpack}
+                local candidates = {}
+                for _, container in ipairs(containers) do
+                    if container then
+                        for _, item in ipairs(container:GetChildren()) do
+                            if item:IsA("Tool") then
+                                local name = string.lower(item.Name)
+                                local matches = false
+                                if statKey == "FS" then
+                                    matches = string.find(name, "fist", 1, true) ~= nil
+                                        and not string.find(name, "weight", 1, true)
+                                        and name ~= "fist training2"
+                                elseif statKey == "PSY" then
+                                    matches = string.find(name, "psychic", 1, true) ~= nil
+                                        and not string.find(name, "weight", 1, true)
+                                end
+                                if matches then
+                                    local score = 0
+                                    if name == "fist training" or name == "psychic training" then score = 3 end
+                                    if string.find(name, "training", 1, true) then score += 1 end
+                                    table.insert(candidates, {Tool = item, Score = score})
+                                end
+                            end
+                        end
+                    end
+                end
+                table.sort(candidates, function(a, b) return a.Score > b.Score end)
+                return candidates[1] and candidates[1].Tool or nil
+            end
+
+            local function equipMainTrainingTool(statKey, character, humanoid)
+                if statKey ~= "FS" and statKey ~= "PSY" then return true, nil end
+                local tool = findMainTrainingTool(statKey, character)
+                if not tool then
+                    local label = statKey == "FS" and "Fist" or "Psychic"
+                    return false, label .. " training Tool was not found in Character or Backpack."
+                end
+                if tool.Parent ~= character then
+                    local ok, err = pcall(function() humanoid:EquipTool(tool) end)
+                    if not ok then return false, "Could not equip " .. tool.Name .. ": " .. tostring(err) end
+                end
+                return true, tool.Name
+            end
+
+            local lastTravelChainTier = nil
             local function travelToArea()
                 if not mainEnabled then return end
                 local list = currentAreaList()
@@ -1629,7 +1757,7 @@ local pages = {
                     if selectedMain == "PSY" then
                         -- PSY portal/entry approach must be visited before its training pad.
                         routePoints = {{position = Vector3.new(-2302, 5561, -424), mode = "stop"}}
-                    elseif selectedMain == "BT" then
+                    elseif selectedMain == "BT" or selectedMain == "BC" then
                         if target[1] == "100 BT" then
                             -- User-defined 100 BT entrance, then the inside staging point.
                             routePoints = {
@@ -1659,12 +1787,47 @@ local pages = {
                     local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
                     local humanoid = characterNow and characterNow:FindFirstChildOfClass("Humanoid")
                     if not rootNow or not humanoid then farmStatus.Text = "Main Farm: character unavailable."; return end
-                    farmStatus.Text = "Main Farm: activating game flight, climbing, then locking onto destination..."
+
+                    if selectedMain == "BC" then
+                        if not selectedChainTier or not selectedChainTool or not selectedChainTool.Parent then
+                            bestEligibleAreaIndex()
+                        end
+                        if not selectedChainTier or not selectedChainTool or not selectedChainTool.Parent then
+                            farmStatus.Text = "Main Farm: no owned Body Chain can train at your current BT. Check chain and area requirements."
+                            return
+                        end
+                        local backpack = player:FindFirstChildOfClass("Backpack")
+                        if selectedChainTool.Parent == backpack then
+                            local ok, err = pcall(function() humanoid:EquipTool(selectedChainTool) end)
+                            if not ok then
+                                farmStatus.Text = "Main Farm: could not equip Chain " .. chainRoman[selectedChainTier] .. ": " .. tostring(err)
+                                return
+                            end
+                        end
+                        lastTravelChainTier = selectedChainTier
+                        task.wait(0.35)
+                        if token ~= travelToken or not mainEnabled then return end
+                    end
+
+                    farmStatus.Text = "Main Farm: activating Heavenly Demon game flight with obstacle avoidance..."
                     local arrived, reason = gameFlightTo(rootNow, humanoid, destination, token, routePoints)
                     activeTravelTween = nil
                     if token ~= travelToken or not mainEnabled then releaseFlightInput(); return end
                     if not arrived then farmStatus.Text = "Main Farm: " .. (reason or "travel stopped."); return end
-                    farmStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
+
+                    local equipped, toolNameOrReason = equipMainTrainingTool(selectedMain, characterNow, humanoid)
+                    if not equipped then
+                        farmStatus.Text = "Main Farm: reached " .. target[1] .. ", but " .. toolNameOrReason
+                        updateAreaLabel()
+                        return
+                    end
+                    if toolNameOrReason then
+                        farmStatus.Text = "Main Farm: reached " .. target[1] .. " • equipped " .. toolNameOrReason .. "."
+                    elseif selectedMain == "BC" then
+                        farmStatus.Text = "Main Farm: reached " .. target[1] .. " • Chain " .. chainRoman[selectedChainTier] .. " equipped."
+                    else
+                        farmStatus.Text = "Main Farm: reached " .. target[1] .. "."
+                    end
                     updateAreaLabel()
                 end)
             end
@@ -1688,7 +1851,7 @@ local pages = {
                     task.wait(5)
                     if mainEnabled then
                         local best = bestEligibleAreaIndex()
-                        if best ~= selectedArea then
+                        if best ~= selectedArea or (selectedMain == "BC" and selectedChainTier ~= lastTravelChainTier) then
                             selectedArea = best
                             updateAreaLabel()
                             travelToArea()
