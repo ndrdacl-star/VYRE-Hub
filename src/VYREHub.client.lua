@@ -173,7 +173,7 @@ create("TextLabel", {
     Position = UDim2.fromOffset(18, 17),
     Size = UDim2.fromOffset(130, 16),
     BackgroundTransparency = 1,
-    Text = "NAVIGATION",
+    Text = "MENU",
     TextColor3 = COLORS.Muted,
     Font = Enum.Font.GothamBold,
     TextSize = 9,
