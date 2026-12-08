@@ -14,15 +14,16 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 local COLORS = {
-    Background = Color3.fromRGB(9, 5, 10),      -- #09050A
-    Panel = Color3.fromRGB(22, 11, 20),         -- #160B14
-    PanelAlt = Color3.fromRGB(31, 15, 28),
-    Crimson = Color3.fromRGB(241, 38, 85),      -- #F12655
-    Pink = Color3.fromRGB(255, 71, 120),        -- #FF4778
-    Violet = Color3.fromRGB(168, 85, 247),      -- #A855F7
-    Text = Color3.fromRGB(245, 237, 243),
-    Muted = Color3.fromRGB(153, 135, 149),
-    Stroke = Color3.fromRGB(67, 34, 54),
+    Background = Color3.fromRGB(9, 5, 10),
+    Panel = Color3.fromRGB(22, 11, 20),
+    PanelAlt = Color3.fromRGB(33, 16, 31),
+    Crimson = Color3.fromRGB(241, 38, 85),
+    Pink = Color3.fromRGB(255, 71, 120),
+    Violet = Color3.fromRGB(168, 85, 247),
+    Lavender = Color3.fromRGB(224, 183, 255),
+    Text = Color3.fromRGB(255, 244, 246),
+    Muted = Color3.fromRGB(192, 170, 178),
+    Stroke = Color3.fromRGB(100, 32, 61),
     Off = Color3.fromRGB(76, 57, 70),
 }
 
