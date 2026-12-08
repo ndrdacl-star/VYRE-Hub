@@ -541,176 +541,10 @@ local pages = {
         end,
     },
     Farming = {
-        subtitle = "Choose the stat you want to focus on.",
+        subtitle = "Main Farm and independent Sub Farm controls.",
         render = function()
-            local stats = {
-                { Name = "Fist Strength", Short = "FS", Description = "Train your fist strength." },
-                { Name = "Body Toughness", Short = "BT", Description = "Train your body toughness." },
-                { Name = "Psychic Power", Short = "PSY", Description = "Train your psychic power." },
-                { Name = "Movement Speed", Short = "MS", Description = "Train your movement speed." },
-                { Name = "Jump Force", Short = "JF", Description = "Train your jump force." },
-                { Name = "Body Chains", Short = "BC", Description = "Use body chains while training." },
-                { Name = "Fist Weights", Short = "FW", Description = "Use fist weights while training." },
-            }
-            local selectedStat = stats[1]
-
-            sectionCard("CHOOSE A STAT", "Select one stat below. The list follows the requested farming order.")
-
-            local selectedCard = create("Frame", {
-                Size = UDim2.new(1, -4, 0, 58),
-                BackgroundColor3 = COLORS.PanelAlt,
-                BorderSizePixel = 0,
-                LayoutOrder = 2,
-            }, pageBody)
-            corner(selectedCard, 13)
-            stroke(selectedCard, COLORS.Crimson, 0.25)
-
-            local selectedLabel = create("TextLabel", {
-                Position = UDim2.fromOffset(14, 8),
-                Size = UDim2.new(1, -28, 0, 15),
-                BackgroundTransparency = 1,
-                Text = "SELECTED STAT",
-                TextColor3 = COLORS.Muted,
-                Font = Enum.Font.GothamBold,
-                TextSize = 9,
-                TextXAlignment = Enum.TextXAlignment.Left,
-            }, selectedCard)
-            local selectedValue = create("TextLabel", {
-                Position = UDim2.fromOffset(14, 25),
-                Size = UDim2.new(1, -28, 0, 22),
-                BackgroundTransparency = 1,
-                Text = selectedStat.Name .. "  (" .. selectedStat.Short .. ")",
-                TextColor3 = COLORS.Pink,
-                Font = Enum.Font.GothamBold,
-                TextSize = 13,
-                TextXAlignment = Enum.TextXAlignment.Left,
-            }, selectedCard)
-
-            local optionsCard = create("Frame", {
-                Size = UDim2.new(1, -4, 0, #stats * 54 + (#stats - 1) * 6 + 16),
-                BackgroundColor3 = COLORS.Panel,
-                BorderSizePixel = 0,
-                LayoutOrder = 3,
-            }, pageBody)
-            corner(optionsCard, 16)
-            stroke(optionsCard, COLORS.Stroke, 0.35)
-            local optionsLayout = create("UIListLayout", {
-                Padding = UDim.new(0, 6),
-                SortOrder = Enum.SortOrder.LayoutOrder,
-            }, optionsCard)
-            optionsLayout.Padding = UDim.new(0, 6)
-            create("UIPadding", {
-                PaddingTop = UDim.new(0, 8),
-                PaddingBottom = UDim.new(0, 8),
-                PaddingLeft = UDim.new(0, 8),
-                PaddingRight = UDim.new(0, 8),
-            }, optionsCard)
-
-            local function refreshSelection()
-                selectedValue.Text = selectedStat.Name .. "  (" .. selectedStat.Short .. ")"
-                for _, optionButton in ipairs(optionsCard:GetChildren()) do
-                    if optionButton:IsA("TextButton") then
-                        local active = optionButton.Name == selectedStat.Short
-                        tween(optionButton, {
-                            BackgroundColor3 = active and COLORS.PanelAlt or COLORS.Background,
-                            TextColor3 = active and COLORS.Pink or COLORS.Text,
-                        }, 0.14)
-                        local marker = optionButton:FindFirstChild("SelectedMarker")
-                        if marker then marker.BackgroundTransparency = active and 0 or 1 end
-                    end
-                end
-            end
-
-            for index, stat in ipairs(stats) do
-                local optionButton = create("TextButton", {
-                    Name = stat.Short,
-                    Size = UDim2.new(1, 0, 0, 54),
-                    BackgroundColor3 = index == 1 and COLORS.PanelAlt or COLORS.Background,
-                    BorderSizePixel = 0,
-                    Text = "",
-                    AutoButtonColor = false,
-                    LayoutOrder = index,
-                }, optionsCard)
-                corner(optionButton, 11)
-                stroke(optionButton, COLORS.Stroke, 0.55)
-
-                local marker = create("Frame", {
-                    Name = "SelectedMarker",
-                    Position = UDim2.fromOffset(0, 9),
-                    Size = UDim2.new(0, 3, 1, -18),
-                    BackgroundColor3 = COLORS.Crimson,
-                    BackgroundTransparency = index == 1 and 0 or 1,
-                    BorderSizePixel = 0,
-                }, optionButton)
-                corner(marker, 4)
-
-                create("TextLabel", {
-                    Position = UDim2.fromOffset(13, 7),
-                    Size = UDim2.new(1, -75, 0, 19),
-                    BackgroundTransparency = 1,
-                    Text = string.format("%d. %s", index, stat.Name),
-                    TextColor3 = index == 1 and COLORS.Pink or COLORS.Text,
-                    Font = Enum.Font.GothamSemibold,
-                    TextSize = 11,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                }, optionButton)
-
-                create("TextLabel", {
-                    Position = UDim2.new(1, -55, 0, 7),
-                    Size = UDim2.fromOffset(42, 19),
-                    BackgroundTransparency = 1,
-                    Text = stat.Short,
-                    TextColor3 = COLORS.Muted,
-                    Font = Enum.Font.GothamBold,
-                    TextSize = 10,
-                    TextXAlignment = Enum.TextXAlignment.Right,
-                }, optionButton)
-
-                create("TextLabel", {
-                    Position = UDim2.fromOffset(13, 28),
-                    Size = UDim2.new(1, -26, 0, 16),
-                    BackgroundTransparency = 1,
-                    Text = stat.Description,
-                    TextColor3 = COLORS.Muted,
-                    Font = Enum.Font.Gotham,
-                    TextSize = 9,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                }, optionButton)
-
-                optionButton.MouseButton1Click:Connect(function()
-                    selectedStat = stat
-                    refreshSelection()
-                end)
-            end
-
-            sectionCard("FARMING STATUS", "Stat selection is ready. The actual farming controller still needs to be connected.", pageBody)
-        end,
-    },
-    ["Player Stats"] = {
-        subtitle = "View your stats and other players' replicated stats live.",
-        render = function()
-            local statKeys = {
-                { Key = "FS", Name = "Fist Strength", Aliases = {"fiststrength", "fist", "strength", "fs"}, GuiKey = "FS" },
-                { Key = "BT", Name = "Body Toughness", Aliases = {"bodytoughness", "toughness", "body", "bt"}, GuiKey = "BT" },
-                { Key = "PSY", Name = "Psychic Power", Aliases = {"psychicpower", "psychic", "psy", "pp"}, GuiKey = "PP" },
-                { Key = "MS", Name = "Movement Speed", Aliases = {"movementspeed", "movespeed", "speed", "ms"}, GuiKey = "MS" },
-                { Key = "JF", Name = "Jump Force", Aliases = {"jumpforce", "jump", "jf"}, GuiKey = "JF" },
-            }
-            local selectedPlayer = player
-            local statLabels = {}
-
-            local function parseLiveValue(object)
-                if not object then return nil end
-                local raw
-                if object:IsA("NumberValue") or object:IsA("IntValue") then
-                    return tonumber(object.Value)
-                elseif object:IsA("StringValue") then
-                    raw = object.Value
-                elseif object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
-                    raw = object.Text
-                else
-                    return nil
-                end
+            local function parseValue(raw)
+                if raw == nil then return nil end
                 raw = tostring(raw):gsub("<[^>]+>", ""):gsub(",", ""):gsub("%s+", "")
                 local number, suffix = raw:match("([%-]?[%d%.]+)([kKmMbBtTqQ]?)")
                 number = tonumber(number)
@@ -719,231 +553,154 @@ local pages = {
                 return number * (powers[string.lower(suffix or "")] or 1)
             end
 
-            local function formatLiveValue(value)
-                if value == nil then return "Unavailable" end
-                if math.abs(value) >= 1e12 then return string.format("%.2fT", value / 1e12) end
-                if math.abs(value) >= 1e9 then return string.format("%.2fB", value / 1e9) end
-                if math.abs(value) >= 1e6 then return string.format("%.2fM", value / 1e6) end
-                if math.abs(value) >= 1e3 then return string.format("%.2fK", value / 1e3) end
-                return tostring(math.floor(value * 100 + 0.5) / 100)
-            end
+            local statInfo = {
+                FS = { Name = "Fist Strength", Gui = "FS", Aliases = {"fiststrength", "fist", "strength", "fs"} },
+                BT = { Name = "Body Toughness", Gui = "BT", Aliases = {"bodytoughness", "toughness", "body", "bt"} },
+                PSY = { Name = "Psychic Power", Gui = "PP", Aliases = {"psychicpower", "psychic", "psy", "pp"} },
+                MS = { Name = "Movement Speed", Gui = "MS", Aliases = {"movementspeed", "movespeed", "speed", "ms"} },
+                JF = { Name = "Jump Force", Gui = "JF", Aliases = {"jumpforce", "jump", "jf"} },
+            }
 
-            local function readFromContainers(target, stat)
+            local function readStat(key)
+                local info = statInfo[key]
+                local pg = player:FindFirstChildOfClass("PlayerGui")
+                local screen = pg and pg:FindFirstChild("ScreenGui")
+                local menu = screen and screen:FindFirstChild("MenuFrame")
+                local panel = menu and menu:FindFirstChild("InfoFrame")
+                local label = panel and panel:FindFirstChild(info.Gui .. "Txt")
+                if label and (label:IsA("TextLabel") or label:IsA("TextBox")) then
+                    local value = parseValue(label.Text)
+                    if value ~= nil then return value end
+                end
                 local containers = {
-                    target:FindFirstChild("leaderstats"),
-                    target:FindFirstChild("Stats"),
-                    target:FindFirstChild("Data"),
-                    target:FindFirstChild("PlayerStats"),
-                    target:FindFirstChild("Values"),
+                    player:FindFirstChild("leaderstats"), player:FindFirstChild("Stats"),
+                    player:FindFirstChild("Data"), player:FindFirstChild("PlayerStats"),
+                    player:FindFirstChild("Values"),
                 }
-                for _, exactPass in ipairs({true, false}) do
-                    for _, container in ipairs(containers) do
-                        if container then
-                            for _, object in ipairs(container:GetDescendants()) do
-                                local objectName = string.lower(object.Name)
-                                for _, alias in ipairs(stat.Aliases) do
-                                    if (exactPass and objectName == alias) or (not exactPass and string.find(objectName, alias, 1, true)) then
-                                        local value = parseLiveValue(object)
-                                        if value ~= nil then return value end
+                for _, container in ipairs(containers) do
+                    if container then
+                        for _, object in ipairs(container:GetDescendants()) do
+                            local name = string.lower(object.Name)
+                            for _, alias in ipairs(info.Aliases) do
+                                if name == alias or string.find(name, alias, 1, true) then
+                                    local value
+                                    if object:IsA("NumberValue") or object:IsA("IntValue") then
+                                        value = tonumber(object.Value)
+                                    elseif object:IsA("StringValue") then
+                                        value = parseValue(object.Value)
+                                    elseif object:IsA("TextLabel") or object:IsA("TextBox") then
+                                        value = parseValue(object.Text)
                                     end
+                                    if value ~= nil then return value end
                                 end
                             end
                         end
                     end
                 end
-                for attributeName, attributeValue in pairs(target:GetAttributes()) do
-                    local name = string.lower(attributeName)
-                    for _, alias in ipairs(stat.Aliases) do
-                        if name == alias or string.find(name, alias, 1, true) then
-                            if type(attributeValue) == "number" then return attributeValue end
-                            if type(attributeValue) == "string" then
-                                local value = parseLiveValue({IsA = function() return "StringValue" end, Value = attributeValue})
-                                if value ~= nil then return value end
-                            end
-                        end
-                    end
-                end
-                local humanoid = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
-                if humanoid and stat.Key == "MS" then return humanoid.WalkSpeed end
-                if humanoid and stat.Key == "JF" then return humanoid.UseJumpPower and humanoid.JumpPower or humanoid.JumpHeight end
-                return nil
-            end
-
-            local function readOwnGuiStat(stat)
-                local pg = player:FindFirstChild("PlayerGui")
-                local screen = pg and pg:FindFirstChild("ScreenGui")
-                local menu = screen and screen:FindFirstChild("MenuFrame")
-                local info = menu and menu:FindFirstChild("InfoFrame")
-                local label = info and info:FindFirstChild(stat.GuiKey .. "Txt")
-                local value = parseLiveValue(label)
-                if value ~= nil then return value end
-                if pg then
-                    local caption = string.lower(stat.Name)
-                    for _, object in ipairs(pg:GetDescendants()) do
-                        if object:IsA("TextLabel") and #object.Text < 100 then
-                            local text = string.lower(object.Text:gsub("<[^>]+>", ""))
-                            if string.find(text, caption, 1, true) and string.find(text, ":", 1, true) then
-                                value = parseLiveValue(object)
-                                if value ~= nil then return value end
-                            end
-                        end
-                    end
+                local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+                if humanoid and key == "MS" then return humanoid.WalkSpeed end
+                if humanoid and key == "JF" then
+                    return humanoid.UseJumpPower and humanoid.JumpPower or humanoid.JumpHeight
                 end
                 return nil
             end
 
-            local playerCard = create("Frame", {
-                Size = UDim2.new(1, -4, 0, 164),
-                BackgroundColor3 = COLORS.Panel,
-                BorderSizePixel = 0,
-                LayoutOrder = 1,
-            }, pageBody)
-            corner(playerCard, 16)
-            stroke(playerCard, COLORS.Stroke, 0.35)
-            create("TextLabel", {
-                Position = UDim2.fromOffset(14, 10),
-                Size = UDim2.new(1, -28, 0, 18),
-                BackgroundTransparency = 1,
-                Text = "PLAYERS IN THIS SERVER",
-                TextColor3 = COLORS.Pink,
-                Font = Enum.Font.GothamBold,
-                TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Left,
-            }, playerCard)
-            local playerList = create("ScrollingFrame", {
-                Position = UDim2.fromOffset(10, 34),
-                Size = UDim2.new(1, -20, 1, -44),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ScrollBarThickness = 3,
-                ScrollBarImageColor3 = COLORS.Crimson,
-                AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                CanvasSize = UDim2.new(),
-            }, playerCard)
-            create("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, playerList)
+            local function pretty(value)
+                if value == nil then return "Unavailable" end
+                local units = {{1e24, "Sp"}, {1e21, "Sx"}, {1e18, "Qi"}, {1e15, "Qa"}, {1e12, "T"}, {1e9, "B"}, {1e6, "M"}, {1e3, "K"}}
+                for _, unit in ipairs(units) do
+                    if math.abs(value) >= unit[1] then return string.format("%.2f%s", value / unit[1], unit[2]) end
+                end
+                return tostring(math.floor(value * 100 + 0.5) / 100)
+            end
 
-            local statsCard = create("Frame", {
-                Size = UDim2.new(1, -4, 0, 224),
-                BackgroundColor3 = COLORS.Panel,
-                BorderSizePixel = 0,
-                LayoutOrder = 2,
+            local liveCard = create("Frame", {
+                Size = UDim2.new(1, -4, 0, 142), BackgroundColor3 = COLORS.Panel,
+                BorderSizePixel = 0, LayoutOrder = 1,
             }, pageBody)
-            corner(statsCard, 16)
-            stroke(statsCard, COLORS.Stroke, 0.35)
-            local selectedLabel = create("TextLabel", {
-                Position = UDim2.fromOffset(14, 10),
-                Size = UDim2.new(1, -28, 0, 20),
-                BackgroundTransparency = 1,
-                Text = "LIVE STATS • " .. player.DisplayName .. " (YOU)",
-                TextColor3 = COLORS.Pink,
-                Font = Enum.Font.GothamBold,
-                TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-            }, statsCard)
+            corner(liveCard, 15)
+            stroke(liveCard, COLORS.Stroke, 0.35)
             create("TextLabel", {
-                Position = UDim2.fromOffset(14, 31),
-                Size = UDim2.new(1, -28, 0, 16),
-                BackgroundTransparency = 1,
-                Text = "Values refresh continuously while stats change.",
-                TextColor3 = COLORS.Muted,
-                Font = Enum.Font.Gotham,
-                TextSize = 9,
+                Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 18),
+                BackgroundTransparency = 1, Text = "YOUR LIVE STATS",
+                TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold, TextSize = 11,
                 TextXAlignment = Enum.TextXAlignment.Left,
-            }, statsCard)
-            for index, stat in ipairs(statKeys) do
-                local row = create("Frame", {
-                    Position = UDim2.fromOffset(10, 54 + (index - 1) * 32),
-                    Size = UDim2.new(1, -20, 0, 27),
-                    BackgroundColor3 = COLORS.PanelAlt,
-                    BorderSizePixel = 0,
-                }, statsCard)
-                corner(row, 9)
+            }, liveCard)
+            local liveLabels = {}
+            local keys = {"FS", "BT", "PSY", "MS", "JF"}
+            for index, key in ipairs(keys) do
+                local x = (index - 1) % 2
+                local y = math.floor((index - 1) / 2)
+                local cell = create("Frame", {
+                    Position = UDim2.fromOffset(12 + x * 0.5 * 0 + x * 0, 0),
+                    Size = UDim2.new(0.5, -18, 0, 28),
+                    BackgroundTransparency = 1,
+                }, liveCard)
+                cell.Position = UDim2.new(x * 0.5, 8, 0, 34 + y * 31)
                 create("TextLabel", {
-                    Position = UDim2.fromOffset(9, 0),
-                    Size = UDim2.new(0.55, -9, 1, 0),
-                    BackgroundTransparency = 1,
-                    Text = stat.Name .. " (" .. stat.Key .. ")",
-                    TextColor3 = COLORS.Text,
-                    Font = Enum.Font.GothamSemibold,
-                    TextSize = 9,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                }, row)
-                statLabels[stat.Key] = create("TextLabel", {
-                    Position = UDim2.new(0.55, 0, 0, 0),
-                    Size = UDim2.new(0.45, -9, 1, 0),
-                    BackgroundTransparency = 1,
-                    Text = "--",
-                    TextColor3 = COLORS.Pink,
-                    Font = Enum.Font.GothamBold,
-                    TextSize = 10,
+                    Size = UDim2.new(0.56, 0, 1, 0), BackgroundTransparency = 1,
+                    Text = key, TextColor3 = COLORS.Muted, Font = Enum.Font.GothamBold,
+                    TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+                }, cell)
+                liveLabels[key] = create("TextLabel", {
+                    Position = UDim2.new(0.56, 0, 0, 0), Size = UDim2.new(0.44, 0, 1, 0),
+                    BackgroundTransparency = 1, Text = "--", TextColor3 = COLORS.Text,
+                    Font = Enum.Font.GothamSemibold, TextSize = 9,
                     TextXAlignment = Enum.TextXAlignment.Right,
-                }, row)
+                }, cell)
             end
+            local liveStatus = create("TextLabel", {
+                Position = UDim2.new(0, 12, 1, -19), Size = UDim2.new(1, -24, 0, 14),
+                BackgroundTransparency = 1, Text = "Reading your own replicated stats.",
+                TextColor3 = COLORS.Muted, Font = Enum.Font.Gotham, TextSize = 8,
+                TextXAlignment = Enum.TextXAlignment.Left,
+            }, liveCard)
 
-            local function updateStats()
-                if not selectedPlayer or selectedPlayer.Parent ~= Players then return end
-                selectedLabel.Text = "LIVE STATS • " .. selectedPlayer.DisplayName .. (selectedPlayer == player and " (YOU)" or " (@" .. selectedPlayer.Name .. ")")
-                for _, stat in ipairs(statKeys) do
-                    local value
-                    if selectedPlayer == player then
-                        value = readOwnGuiStat(stat) or readFromContainers(player, stat)
-                    else
-                        value = readFromContainers(selectedPlayer, stat)
+            sectionCard("MAIN FARM", "Choose one primary training target. Main Farm options: FS, BT, PSY, and Body Chains.", pageBody)
+            local mainOptions = {
+                {"Fist Strength", "FS"}, {"Body Toughness", "BT"},
+                {"Psychic Power", "PSY"}, {"Body Chains", "BC"},
+            }
+            local selectedMain = "FS"
+            local mainStatus = sectionCard("MAIN FARM • IDLE", "Selected: Fist Strength (FS). Area routing and training controller are not connected yet.", pageBody)
+            for _, item in ipairs(mainOptions) do
+                local button = create("TextButton", {
+                    Size = UDim2.new(1, -4, 0, 34), BackgroundColor3 = COLORS.Background,
+                    BorderSizePixel = 0, Text = item[1] .. "  (" .. item[2] .. ")",
+                    TextColor3 = COLORS.Text, Font = Enum.Font.GothamSemibold,
+                    TextSize = 10, AutoButtonColor = false, LayoutOrder = 10,
+                }, pageBody)
+                corner(button, 10)
+                stroke(button, COLORS.Stroke, 0.5)
+                button.MouseButton1Click:Connect(function()
+                    selectedMain = item[2]
+                    mainStatus:FindFirstChildWhichIsA("TextLabel", true).Text = "Selected: " .. item[1] .. " (" .. item[2] .. "). Area routing and training controller are not connected yet."
+                    for _, sibling in ipairs(pageBody:GetChildren()) do
+                        if sibling:IsA("TextButton") then
+                            sibling.BackgroundColor3 = sibling == button and COLORS.PanelAlt or COLORS.Background
+                            sibling.TextColor3 = sibling == button and COLORS.Pink or COLORS.Text
+                        end
                     end
-                    statLabels[stat.Key].Text = value ~= nil and formatLiveValue(value) or (selectedPlayer == player and "Unavailable" or "Not Replicated")
-                end
+                end)
             end
 
-            local function selectTarget(target)
-                selectedPlayer = target
-                updateStats()
-                for _, button in ipairs(playerList:GetChildren()) do
-                    if button:IsA("TextButton") then
-                        local active = button:GetAttribute("TargetUserId") == target.UserId
-                        tween(button, {BackgroundColor3 = active and COLORS.PanelAlt or COLORS.Background}, 0.12)
-                    end
-                end
-            end
-
-            local function rebuildPlayers()
-                for _, child in ipairs(playerList:GetChildren()) do
-                    if child:IsA("TextButton") then child:Destroy() end
-                end
-                local roster = Players:GetPlayers()
-                table.sort(roster, function(a, b) return string.lower(a.DisplayName) < string.lower(b.DisplayName) end)
-                for index, target in ipairs(roster) do
-                    local button = create("TextButton", {
-                        Name = "Player_" .. target.UserId,
-                        Size = UDim2.new(1, 0, 0, 28),
-                        BackgroundColor3 = target == selectedPlayer and COLORS.PanelAlt or COLORS.Background,
-                        Text = target.DisplayName .. (target == player and "  (YOU)" or "  (@" .. target.Name .. ")"),
-                        TextColor3 = target == selectedPlayer and COLORS.Pink or COLORS.Text,
-                        Font = Enum.Font.GothamSemibold,
-                        TextSize = 9,
-                        TextXAlignment = Enum.TextXAlignment.Left,
-                        AutoButtonColor = false,
-                        LayoutOrder = index,
-                    }, playerList)
-                    button:SetAttribute("TargetUserId", target.UserId)
-                    corner(button, 9)
-                    button.MouseButton1Click:Connect(function() selectTarget(target) end)
-                end
-            end
-
-            rebuildPlayers()
-            updateStats()
-            Players.PlayerAdded:Connect(function()
-                if page.Parent and pageBody.Parent then rebuildPlayers() end
+            sectionCard("SUB FARM", "Independent options can run alongside the selected Main Farm target.", pageBody)
+            settingRow("Movement Speed (MS)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
+                liveStatus.Text = enabled and "MS Sub Farm enabled in UI; training action is not connected." or "MS Sub Farm disabled."
             end)
-            Players.PlayerRemoving:Connect(function(leaving)
-                if selectedPlayer == leaving then selectedPlayer = player end
-                if page.Parent and pageBody.Parent then rebuildPlayers(); updateStats() end
+            settingRow("Jump Force (JF)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
+                liveStatus.Text = enabled and "JF Sub Farm enabled in UI; training action is not connected." or "JF Sub Farm disabled."
             end)
+            settingRow("Fist Weight Auto Equip", "Select the highest eligible weight when the game tool is available.", false, function(enabled)
+                liveStatus.Text = enabled and "Fist Weight Auto Equip enabled in UI; equip request is not connected." or "Fist Weight Auto Equip disabled."
+            end)
+
             task.spawn(function()
-                while gui.Parent and pageBody.Parent and activePage == "Player Stats" do
-                    updateStats()
-                    task.wait(0.35)
+                while gui.Parent and liveCard.Parent do
+                    for _, key in ipairs(keys) do
+                        liveLabels[key].Text = pretty(readStat(key))
+                    end
+                    task.wait(0.5)
                 end
             end)
         end,
@@ -988,7 +745,7 @@ local function showPage(name)
     end
 end
 
-local order = { "Home", "Combat", "Farming", "Player Stats", "Navigation", "Settings" }
+local order = { "Home", "Combat", "Farming", "Navigation", "Settings" }
 for index, name in ipairs(order) do
     local button = create("TextButton", {
         Name = name,
