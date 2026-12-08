@@ -1,0 +1,459 @@
+--[[
+    VYRE Hub — Roblox UI foundation
+    Place this LocalScript in StarterPlayerScripts or execute it in a client context.
+    Feature modules can be connected to the tab callbacks as they are implemented.
+]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local COLORS = {
+    Background = Color3.fromRGB(9, 5, 10),      -- #09050A
+    Panel = Color3.fromRGB(22, 11, 20),         -- #160B14
+    PanelAlt = Color3.fromRGB(31, 15, 28),
+    Crimson = Color3.fromRGB(241, 38, 85),      -- #F12655
+    Pink = Color3.fromRGB(255, 71, 120),        -- #FF4778
+    Violet = Color3.fromRGB(168, 85, 247),      -- #A855F7
+    Text = Color3.fromRGB(245, 237, 243),
+    Muted = Color3.fromRGB(153, 135, 149),
+    Stroke = Color3.fromRGB(67, 34, 54),
+    Off = Color3.fromRGB(76, 57, 70),
+}
+
+local function create(className, properties, parent)
+    local object = Instance.new(className)
+    for key, value in pairs(properties or {}) do
+        object[key] = value
+    end
+    object.Parent = parent
+    return object
+end
+
+local function corner(parent, radius)
+    return create("UICorner", { CornerRadius = UDim.new(0, radius or 10) }, parent)
+end
+
+local function stroke(parent, color, transparency)
+    return create("UIStroke", {
+        Color = color or COLORS.Stroke,
+        Transparency = transparency or 0,
+        Thickness = 1,
+    }, parent)
+end
+
+local function tween(object, properties, duration)
+    local info = TweenInfo.new(duration or 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local animation = TweenService:Create(object, info, properties)
+    animation:Play()
+    return animation
+end
+
+local old = playerGui:FindFirstChild("VYREHub")
+if old then old:Destroy() end
+
+local gui = create("ScreenGui", {
+    Name = "VYREHub",
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, playerGui)
+
+local shell = create("Frame", {
+    Name = "Main",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(760, 500),
+    BackgroundColor3 = COLORS.Background,
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+}, gui)
+corner(shell, 14)
+stroke(shell, COLORS.Crimson, 0.35)
+
+local scale = create("UIScale", { Scale = 1 }, shell)
+local function fitToScreen()
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    local viewport = camera.ViewportSize
+    scale.Scale = math.min(1, (viewport.X - 24) / 760, (viewport.Y - 24) / 500)
+end
+fitToScreen()
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
+end
+
+-- Header
+local header = create("Frame", {
+    Name = "Header",
+    Size = UDim2.new(1, 0, 0, 58),
+    BackgroundColor3 = COLORS.Panel,
+    BorderSizePixel = 0,
+}, shell)
+create("Frame", {
+    Position = UDim2.new(0, 0, 1, -2),
+    Size = UDim2.new(1, 0, 0, 2),
+    BackgroundColor3 = COLORS.Crimson,
+    BorderSizePixel = 0,
+}, header)
+
+local brand = create("TextLabel", {
+    Position = UDim2.fromOffset(20, 8),
+    Size = UDim2.fromOffset(170, 25),
+    BackgroundTransparency = 1,
+    Text = "VYRE HUB",
+    TextColor3 = COLORS.Text,
+    Font = Enum.Font.GothamBlack,
+    TextSize = 19,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+
+create("TextLabel", {
+    Position = UDim2.fromOffset(21, 32),
+    Size = UDim2.fromOffset(220, 15),
+    BackgroundTransparency = 1,
+    Text = "CONTROL CENTER  •  BETA",
+    TextColor3 = COLORS.Muted,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+
+local statusDot = create("Frame", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -48, 0.5, 0),
+    Size = UDim2.fromOffset(7, 7),
+    BackgroundColor3 = COLORS.Pink,
+    BorderSizePixel = 0,
+}, header)
+corner(statusDot, 10)
+
+create("TextLabel", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -62, 0.5, 0),
+    Size = UDim2.fromOffset(95, 20),
+    BackgroundTransparency = 1,
+    Text = "SYSTEM READY",
+    TextColor3 = COLORS.Muted,
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Right,
+}, header)
+
+local close = create("TextButton", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -15, 0.5, 0),
+    Size = UDim2.fromOffset(25, 25),
+    BackgroundColor3 = COLORS.PanelAlt,
+    Text = "×",
+    TextColor3 = COLORS.Text,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 19,
+    AutoButtonColor = false,
+}, header)
+corner(close, 7)
+close.MouseButton1Click:Connect(function()
+    gui.Enabled = false
+end)
+
+-- Sidebar
+local sidebar = create("Frame", {
+    Name = "Sidebar",
+    Position = UDim2.fromOffset(0, 60),
+    Size = UDim2.new(0, 176, 1, -60),
+    BackgroundColor3 = COLORS.Panel,
+    BorderSizePixel = 0,
+}, shell)
+
+create("TextLabel", {
+    Position = UDim2.fromOffset(18, 17),
+    Size = UDim2.fromOffset(130, 16),
+    BackgroundTransparency = 1,
+    Text = "NAVIGATION",
+    TextColor3 = COLORS.Muted,
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, sidebar)
+
+local navList = create("Frame", {
+    Position = UDim2.fromOffset(10, 43),
+    Size = UDim2.new(1, -20, 0, 240),
+    BackgroundTransparency = 1,
+}, sidebar)
+create("UIListLayout", {
+    Padding = UDim.new(0, 6),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+}, navList)
+
+local content = create("Frame", {
+    Name = "Content",
+    Position = UDim2.fromOffset(176, 60),
+    Size = UDim2.new(1, -176, 1, -60),
+    BackgroundTransparency = 1,
+}, shell)
+
+local pageTitle = create("TextLabel", {
+    Position = UDim2.fromOffset(24, 18),
+    Size = UDim2.new(1, -48, 0, 28),
+    BackgroundTransparency = 1,
+    Text = "Home",
+    TextColor3 = COLORS.Text,
+    Font = Enum.Font.GothamBold,
+    TextSize = 20,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, content)
+
+local pageSubtitle = create("TextLabel", {
+    Position = UDim2.fromOffset(25, 47),
+    Size = UDim2.new(1, -50, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "Welcome to VYRE Hub.",
+    TextColor3 = COLORS.Muted,
+    Font = Enum.Font.Gotham,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, content)
+
+local pageBody = create("ScrollingFrame", {
+    Name = "PageBody",
+    Position = UDim2.fromOffset(24, 78),
+    Size = UDim2.new(1, -48, 1, -98),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = COLORS.Crimson,
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+}, content)
+create("UIListLayout", {
+    Padding = UDim.new(0, 10),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+}, pageBody)
+
+local function clearPage()
+    for _, child in ipairs(pageBody:GetChildren()) do
+        if not child:IsA("UIListLayout") then child:Destroy() end
+    end
+end
+
+local function sectionCard(title, description)
+    local card = create("Frame", {
+        Size = UDim2.new(1, -4, 0, 82),
+        BackgroundColor3 = COLORS.Panel,
+        BorderSizePixel = 0,
+    }, pageBody)
+    corner(card, 10)
+    stroke(card, COLORS.Stroke, 0.35)
+
+    create("Frame", {
+        Position = UDim2.fromOffset(0, 13),
+        Size = UDim2.new(0, 3, 0, 34),
+        BackgroundColor3 = COLORS.Crimson,
+        BorderSizePixel = 0,
+    }, card)
+
+    create("TextLabel", {
+        Position = UDim2.fromOffset(16, 15),
+        Size = UDim2.new(1, -30, 0, 20),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = COLORS.Text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, card)
+
+    create("TextLabel", {
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -30, 0, 26),
+        BackgroundTransparency = 1,
+        Text = description,
+        TextColor3 = COLORS.Muted,
+        Font = Enum.Font.Gotham,
+        TextSize = 10,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+    }, card)
+end
+
+local function settingRow(title, description, initial, onChanged)
+    local row = create("Frame", {
+        Size = UDim2.new(1, -4, 0, 64),
+        BackgroundColor3 = COLORS.Panel,
+        BorderSizePixel = 0,
+    }, pageBody)
+    corner(row, 9)
+    stroke(row, COLORS.Stroke, 0.45)
+
+    create("TextLabel", {
+        Position = UDim2.fromOffset(14, 10),
+        Size = UDim2.new(1, -100, 0, 18),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = COLORS.Text,
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, row)
+
+    create("TextLabel", {
+        Position = UDim2.fromOffset(14, 31),
+        Size = UDim2.new(1, -100, 0, 18),
+        BackgroundTransparency = 1,
+        Text = description,
+        TextColor3 = COLORS.Muted,
+        Font = Enum.Font.Gotham,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, row)
+
+    local enabled = initial == true
+    local toggle = create("TextButton", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -14, 0.5, 0),
+        Size = UDim2.fromOffset(42, 23),
+        BackgroundColor3 = enabled and COLORS.Crimson or COLORS.Off,
+        Text = "",
+        AutoButtonColor = false,
+    }, row)
+    corner(toggle, 20)
+
+    local knob = create("Frame", {
+        Position = enabled and UDim2.new(1, -20, 0, 3) or UDim2.fromOffset(3, 3),
+        Size = UDim2.fromOffset(17, 17),
+        BackgroundColor3 = COLORS.Text,
+        BorderSizePixel = 0,
+    }, toggle)
+    corner(knob, 20)
+
+    toggle.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        tween(toggle, { BackgroundColor3 = enabled and COLORS.Crimson or COLORS.Off })
+        tween(knob, { Position = enabled and UDim2.new(1, -20, 0, 3) or UDim2.fromOffset(3, 3) })
+        if onChanged then onChanged(enabled) end
+    end)
+    return row
+end
+
+local pages = {
+    Home = {
+        subtitle = "Your hub, your controls.",
+        render = function()
+            sectionCard("WELCOME TO VYRE", "A dark, crimson-powered control center. Choose a section from the sidebar to get started.")
+            sectionCard("MODULE STATUS", "The interface foundation is loaded. Individual gameplay modules can be added without changing the UI shell.")
+            sectionCard("QUICK TIP", "Use the close button to hide the interface. Re-open it by running this LocalScript again.")
+        end,
+    },
+    Combat = {
+        subtitle = "Combat module settings will live here.",
+        render = function()
+            sectionCard("COMBAT", "This section is ready for combat features and their controls.")
+        end,
+    },
+    Farming = {
+        subtitle = "Farming module settings will live here.",
+        render = function()
+            sectionCard("FARMING", "This section is ready for farming options, target selection, and automation controls.")
+        end,
+    },
+    Navigation = {
+        subtitle = "Movement and area navigation controls.",
+        render = function()
+            sectionCard("NAVIGATION", "Navigation controls can be connected here, including saved positions and area selection.")
+        end,
+    },
+    Settings = {
+        subtitle = "Customize the VYRE Hub interface.",
+        render = function()
+            settingRow("UI animations", "Animate buttons and interface transitions.", true)
+            settingRow("Accent glow", "Use crimson and violet accent styling.", true)
+            settingRow("Compact mode", "A tighter layout can be added here.", false)
+            sectionCard("THEME", "VYRE palette: black #09050A, panel #160B14, crimson #F12655, pink #FF4778, violet #A855F7.")
+        end,
+    },
+}
+
+local activePage = nil
+local function showPage(name)
+    local page = pages[name]
+    if not page then return end
+    activePage = name
+    pageTitle.Text = name
+    pageSubtitle.Text = page.subtitle
+    clearPage()
+    page.render()
+
+    for _, button in ipairs(navList:GetChildren()) do
+        if button:IsA("TextButton") then
+            local selected = button.Name == name
+            tween(button, {
+                BackgroundColor3 = selected and COLORS.PanelAlt or COLORS.Panel,
+                TextColor3 = selected and COLORS.Pink or COLORS.Muted,
+            })
+            local indicator = button:FindFirstChild("ActiveIndicator")
+            if indicator then indicator.BackgroundTransparency = selected and 0 or 1 end
+        end
+    end
+end
+
+local order = { "Home", "Combat", "Farming", "Navigation", "Settings" }
+for index, name in ipairs(order) do
+    local button = create("TextButton", {
+        Name = name,
+        Size = UDim2.new(1, 0, 0, 37),
+        BackgroundColor3 = COLORS.Panel,
+        Text = "   " .. name,
+        TextColor3 = COLORS.Muted,
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = false,
+        LayoutOrder = index,
+    }, navList)
+    corner(button, 8)
+
+    local indicator = create("Frame", {
+        Name = "ActiveIndicator",
+        Position = UDim2.fromOffset(0, 8),
+        Size = UDim2.new(0, 3, 1, -16),
+        BackgroundColor3 = COLORS.Crimson,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+    }, button)
+    corner(indicator, 4)
+    button.MouseButton1Click:Connect(function() showPage(name) end)
+end
+
+-- Drag from the top bar.
+local dragging = false
+local dragInput, dragStart, startPosition
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPosition = shell.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+header.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input == dragInput or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        shell.Position = UDim2.new(
+            startPosition.X.Scale, startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+showPage("Home")
