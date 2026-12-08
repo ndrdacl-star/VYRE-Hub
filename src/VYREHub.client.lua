@@ -865,6 +865,13 @@ local pages = {
                     SortOrder = Enum.SortOrder.LayoutOrder,
                 }, list)
 
+                local selectedKey
+                for _, option in ipairs(options) do
+                    if option[1] == selectedText or option[2] == selectedText
+                        or (option[1] .. " (" .. option[2] .. ")") == selectedText then
+                        selectedKey = option[2]
+                    end
+                end
                 local entries = {}
                 local function filterOptions()
                     local query = string.lower(search.Text)
@@ -876,13 +883,14 @@ local pages = {
 
                 for index, option in ipairs(options) do
                     local label, key = option[1], option[2]
+                    local chosen = key == selectedKey
                     local button = create("TextButton", {
                         Size = UDim2.new(1, -2, 0, 32),
-                        BackgroundColor3 = label == selectedText and COLORS.Violet or COLORS.Background,
+                        BackgroundColor3 = chosen and COLORS.Violet or COLORS.Background,
                         BorderSizePixel = 0,
-                        Text = "  " .. label .. (label == selectedText and "  ✓" or ""),
+                        Text = "  " .. label .. (chosen and "  ✓" or ""),
                         TextColor3 = COLORS.Text,
-                        Font = label == selectedText and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+                        Font = chosen and Enum.Font.GothamBold or Enum.Font.GothamMedium,
                         TextSize = 12,
                         TextXAlignment = Enum.TextXAlignment.Left,
                         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -895,6 +903,7 @@ local pages = {
                     table.insert(entries, entry)
                     button.Activated:Connect(function()
                         selectedText = label
+                        selectedKey = key
                         pick.Text = selectedText .. "  ▾"
                         for _, other in ipairs(entries) do
                             local active = other == entry
