@@ -465,7 +465,7 @@ local pages = {
         render = function()
             local dashboard = create("Frame", {
                 Name = "HomeDashboard",
-                Size = UDim2.new(1, -4, 0, 510),
+                Size = UDim2.new(1, -4, 0, 610),
                 BackgroundTransparency = 1,
             }, pageBody)
 
@@ -507,13 +507,13 @@ local pages = {
                 {"Place ID", game.PlaceId},
                 {"Universe ID", game.GameId},
                 {"Players here", #Players:GetPlayers()},
-            }, dashboard, UDim2.new(0, 0, 0, 231), UDim2.new(1, 0, 0, 217))
+            }, dashboard, UDim2.new(0, 0, 0, 321), UDim2.new(1, 0, 0, 217))
 
             sectionCard(
                 "VYRE HUB",
                 "Version: UI foundation • Theme: Crimson / Pink / Violet",
                 dashboard,
-                UDim2.new(0, 0, 0, 458),
+                UDim2.new(0, 0, 0, 548),
                 UDim2.new(1, 0, 0, 52)
             )
         end,
