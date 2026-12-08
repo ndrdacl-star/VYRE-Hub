@@ -961,12 +961,17 @@ local pages = {
             selectorRow("Farm Sub", "Movement Speed (MS)", {
                 {"Movement Speed (MS)", "MS"},
                 {"Jump Force (JF)", "JF"},
+                {"Fist Strength Weight (FS Weight)", "FSW"},
             }, function(stat)
                 selectedSubStat = stat
                 farmStatus.Text = "Sub stat selected: " .. stat .. ". Sub Farm is " .. (subFarmEnabled and "ON." or "OFF.")
             end)
             settingRow("Sub Farm", "Runs the selected sub-stat only while this switch is ON.", false, function(enabled)
                 subFarmEnabled = enabled
+                if selectedSubStat == "FSW" then
+                    fistWeightEnabled = enabled
+                    lastFistTier = nil
+                end
                 farmStatus.Text = enabled and ("Sub Farm ON • " .. selectedSubStat) or "Sub Farm OFF • selected stat is idle."
             end)
             local fistWeightEnabled = false
@@ -1002,11 +1007,6 @@ local pages = {
                 return tier
             end
 
-            settingRow("Fist Weight Auto Equip", "Automatically requests the highest unlocked tier allowed by your live FS. Requires the Fist Training2 tool.", false, function(enabled)
-                fistWeightEnabled = enabled
-                lastFistTier = nil
-                farmStatus.Text = enabled and "Fist Weight Auto Equip is monitoring your FS." or "Fist Weight Auto Equip disabled."
-            end)
             settingRow("Leg Weight Auto Equip", "Automatically selects the highest tier allowed by both live MS and JF.", false, function(enabled)
                 legWeightEnabled = enabled
                 lastLegTier = nil
