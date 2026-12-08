@@ -492,7 +492,7 @@ end
 
 local function settingRow(title, description, initial, onChanged)
     local row = create("Frame", {
-        Size = UDim2.new(1, -4, 0, 70),
+        Size = UDim2.new(1, -4, 0, 84),
         BackgroundColor3 = COLORS.Panel,
         BorderSizePixel = 0,
     }, pageBody)
@@ -504,30 +504,30 @@ local function settingRow(title, description, initial, onChanged)
     }, row)
     create("Frame", {
         Position = UDim2.fromOffset(0, 12),
-        Size = UDim2.new(0, 2, 0, 40),
+        Size = UDim2.new(0, 3, 0, 58),
         BackgroundColor3 = COLORS.Violet,
         BorderSizePixel = 0,
     }, row)
 
     create("TextLabel", {
-        Position = UDim2.fromOffset(14, 10),
-        Size = UDim2.new(1, -112, 0, 20),
+        Position = UDim2.fromOffset(16, 10),
+        Size = UDim2.new(1, -126, 0, 24),
         BackgroundTransparency = 1,
         Text = title,
         TextColor3 = COLORS.Text,
-        Font = Enum.Font.GothamSemibold,
-        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        TextSize = 18,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, row)
 
     create("TextLabel", {
-        Position = UDim2.fromOffset(14, 34),
-        Size = UDim2.new(1, -112, 0, 24),
+        Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -126, 0, 36),
         BackgroundTransparency = 1,
         Text = description,
         TextColor3 = COLORS.Muted,
         Font = Enum.Font.Gotham,
-        TextSize = 9,
+        TextSize = 14,
         TextWrapped = true,
         TextYAlignment = Enum.TextYAlignment.Center,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -536,22 +536,26 @@ local function settingRow(title, description, initial, onChanged)
     local enabled = initial == true
     local toggle = create("TextButton", {
         AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -14, 0.5, 0),
-        Size = UDim2.fromOffset(48, 26),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(66, 34),
         BackgroundColor3 = enabled and COLORS.Crimson or COLORS.Off,
-        Text = "",
+        Text = enabled and "ON" or "OFF",
+        TextColor3 = COLORS.Text,
+        TextSize = 12,
+        TextXAlignment = enabled and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
+        Font = Enum.Font.GothamBold,
         AutoButtonColor = false,
     }, row)
     corner(toggle, 20)
-    stroke(toggle, enabled and COLORS.Pink or COLORS.Stroke, 0.35)
+    stroke(toggle, enabled and COLORS.Pink or COLORS.Stroke, 0.25)
     local toggleGradient = create("UIGradient", {
         Color = ColorSequence.new(enabled and COLORS.Violet or COLORS.Off, enabled and COLORS.Crimson or COLORS.PanelAlt),
         Rotation = 0,
     }, toggle)
 
     local knob = create("Frame", {
-        Position = enabled and UDim2.new(1, -23, 0, 3) or UDim2.fromOffset(3, 3),
-        Size = UDim2.fromOffset(20, 20),
+        Position = enabled and UDim2.new(1, -29, 0, 5) or UDim2.fromOffset(5, 5),
+        Size = UDim2.fromOffset(24, 24),
         BackgroundColor3 = COLORS.Text,
         BorderSizePixel = 0,
     }, toggle)
@@ -559,9 +563,11 @@ local function settingRow(title, description, initial, onChanged)
 
     toggle.MouseButton1Click:Connect(function()
         enabled = not enabled
+        toggle.Text = enabled and "ON" or "OFF"
+        toggle.TextXAlignment = enabled and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
         tween(toggle, { BackgroundColor3 = enabled and COLORS.Violet or COLORS.Off })
         toggleGradient.Color = ColorSequence.new(enabled and COLORS.Violet or COLORS.Off, enabled and COLORS.Crimson or COLORS.PanelAlt)
-        tween(knob, { Position = enabled and UDim2.new(1, -23, 0, 3) or UDim2.fromOffset(3, 3) })
+        tween(knob, { Position = enabled and UDim2.new(1, -29, 0, 5) or UDim2.fromOffset(5, 5) })
         if onChanged then onChanged(enabled) end
     end)
     return row
@@ -779,73 +785,99 @@ local pages = {
             end
             local mainStatus = sectionCard("MAIN FARM • OFF", "Choose a stat from the selector. Main Farm only runs while its switch is ON.", pageBody)
 
+            -- Always-visible stat cards replace the tiny popup selector. This keeps the
+            -- complete choice readable and tappable on narrow/mobile screens.
             local function selectorRow(title, initialText, options, onSelect)
+                local columns = 2
+                local rowCount = math.ceil(#options / columns)
+                local rowHeight = 72
                 local row = create("Frame", {
-                    Size = UDim2.new(1, -4, 0, 54),
+                    Size = UDim2.new(1, -4, 0, 66 + rowCount * (rowHeight + 8)),
                     BackgroundColor3 = COLORS.Panel,
                     BorderSizePixel = 0,
                 }, pageBody)
-                corner(row, 12)
+                corner(row, 14)
                 stroke(row, COLORS.Stroke, 0.4)
+                create("Frame", {
+                    Position = UDim2.fromOffset(0, 12),
+                    Size = UDim2.new(0, 3, 0, 42),
+                    BackgroundColor3 = COLORS.Crimson,
+                    BorderSizePixel = 0,
+                }, row)
                 create("TextLabel", {
-                    Position = UDim2.fromOffset(14, 0),
-                    Size = UDim2.new(0.42, -12, 1, 0),
+                    Position = UDim2.fromOffset(16, 8),
+                    Size = UDim2.new(1, -32, 0, 22),
                     BackgroundTransparency = 1,
                     Text = title,
                     TextColor3 = COLORS.Text,
-                    Font = Enum.Font.GothamSemibold,
-                    TextSize = 11,
+                    Font = Enum.Font.GothamBold,
+                    TextSize = 18,
                     TextXAlignment = Enum.TextXAlignment.Left,
                 }, row)
-                local pick = create("TextButton", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, -10, 0.5, 0),
-                    Size = UDim2.new(0.56, 0, 0, 34),
-                    BackgroundColor3 = COLORS.Background,
-                    BorderSizePixel = 0,
-                    Text = initialText .. "  ▾",
+                local selectedLabel = create("TextLabel", {
+                    Position = UDim2.fromOffset(16, 32),
+                    Size = UDim2.new(1, -32, 0, 22),
+                    BackgroundTransparency = 1,
+                    Text = "SELECTED: " .. initialText,
                     TextColor3 = COLORS.Lavender,
-                    Font = Enum.Font.GothamBold,
-                    TextSize = 10,
-                    AutoButtonColor = false,
+                    Font = Enum.Font.GothamSemibold,
+                    TextSize = 14,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
                 }, row)
-                corner(pick, 9)
-                stroke(pick, COLORS.Violet, 0.35)
-                local menu = create("ScrollingFrame", {
-                    Visible = false,
-                    Position = UDim2.new(0.44, 0, 1, 3),
-                    Size = UDim2.new(0.56, 0, 0, math.min(#options * 34, 170)),
-                    BackgroundColor3 = COLORS.PanelAlt,
-                    BorderSizePixel = 0,
-                    CanvasSize = UDim2.fromOffset(0, #options * 34),
-                    ScrollBarThickness = 4,
-                    ZIndex = 30,
+                local optionHolder = create("Frame", {
+                    Position = UDim2.fromOffset(12, 60),
+                    Size = UDim2.new(1, -24, 0, rowCount * (rowHeight + 8)),
+                    BackgroundTransparency = 1,
                 }, row)
-                corner(menu, 9)
-                stroke(menu, COLORS.Violet, 0.25)
-                local layout = create("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, menu)
+                create("UIGridLayout", {
+                    CellSize = UDim2.new(0.5, -5, 0, rowHeight),
+                    CellPadding = UDim2.fromOffset(8, 8),
+                    FillDirectionMaxCells = columns,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                }, optionHolder)
+
+                local selectedKey
+                for _, option in ipairs(options) do
+                    if option[1] == initialText then selectedKey = option[2] end
+                end
+                local optionButtons = {}
+                local function refreshOptions()
+                    for _, entry in ipairs(optionButtons) do
+                        local chosen = entry.Key == selectedKey
+                        entry.Button.BackgroundColor3 = chosen and COLORS.Violet or COLORS.Background
+                        entry.Button.TextColor3 = chosen and COLORS.Text or COLORS.Muted
+                        entry.Button.Text = (chosen and "✓ " or "○ ") .. entry.Key .. "\n" .. entry.Name
+                        local outline = entry.Button:FindFirstChildOfClass("UIStroke")
+                        if outline then outline.Color = chosen and COLORS.Pink or COLORS.Stroke end
+                    end
+                end
+
                 for index, option in ipairs(options) do
                     local optionButton = create("TextButton", {
-                        Size = UDim2.new(1, -6, 0, 32),
-                        Position = UDim2.fromOffset(3, 0),
                         BackgroundColor3 = COLORS.Background,
                         BorderSizePixel = 0,
-                        Text = option[1],
-                        TextColor3 = COLORS.Text,
-                        Font = Enum.Font.GothamMedium,
-                        TextSize = 10,
+                        Text = "○ " .. option[2] .. "\n" .. option[1],
+                        TextColor3 = COLORS.Muted,
+                        Font = Enum.Font.GothamBold,
+                        TextSize = 17,
+                        TextWrapped = true,
+                        TextYAlignment = Enum.TextYAlignment.Center,
                         AutoButtonColor = false,
                         LayoutOrder = index,
-                        ZIndex = 31,
-                    }, menu)
-                    corner(optionButton, 7)
-                    optionButton.MouseButton1Click:Connect(function()
-                        pick.Text = option[1] .. "  ▾"
-                        menu.Visible = false
+                    }, optionHolder)
+                    corner(optionButton, 10)
+                    stroke(optionButton, COLORS.Stroke, 0.25)
+                    local entry = {Button = optionButton, Key = option[2], Name = option[1]}
+                    table.insert(optionButtons, entry)
+                    optionButton.Activated:Connect(function()
+                        selectedKey = option[2]
+                        selectedLabel.Text = "SELECTED: " .. option[1] .. " (" .. option[2] .. ")"
+                        refreshOptions()
                         onSelect(option[2])
                     end)
                 end
-                pick.MouseButton1Click:Connect(function() menu.Visible = not menu.Visible end)
+                refreshOptions()
                 return row
             end
 
