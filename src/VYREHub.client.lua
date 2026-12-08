@@ -660,13 +660,112 @@ local pages = {
                 TextXAlignment = Enum.TextXAlignment.Left,
             }, liveCard)
 
-            sectionCard("MAIN FARM", "Choose one primary training target. Main Farm options: FS, BT, PSY, and Body Chains.", pageBody)
+            sectionCard("MAIN FARM", "Select a stat and training area, then start or stop the farm. Auto Best Area upgrades within the selected stat.", pageBody)
+            local areaOptions = {
+                FS = {
+                    {"Stone", Vector3.new(408, 272, 984), 0},
+                    {"Crystal", Vector3.new(-2276, 1943, 1058), 0},
+                    {"1B FS", Vector3.new(1176, 4789, -2292), 1e9},
+                    {"100B FS", Vector3.new(1382, 9274, 1646), 1e11},
+                    {"10T FS", Vector3.new(-360, 15735, -8), 1e13},
+                },
+                BT = {
+                    {"100 BT", Vector3.new(365, 250, -447), 100},
+                    {"10K BT", Vector3.new(357, 264, -490), 1e4},
+                    {"100K BT", Vector3.new(1635, 260, 2248), 1e5},
+                    {"1M BT", Vector3.new(-2305, 976, 1074), 1e6},
+                    {"10M BT", Vector3.new(-2018, 714, -1868), 1e7},
+                    {"1B BT", Vector3.new(-244, 287, 981), 1e9},
+                    {"100B BT", Vector3.new(-265, 281, 990), 1e11},
+                    {"10T BT", Vector3.new(-268, 281, 1007), 1e13},
+                },
+                PSY = {
+                    {"1M PSY", Vector3.new(-2528, 5486, -537), 1e6},
+                    {"1B PSY", Vector3.new(-2564, 5501, -438), 1e9},
+                    {"1T PSY", Vector3.new(-2582, 5516, -500), 1e12},
+                    {"1QA PSY", Vector3.new(-2547, 5410, -484), 1e15},
+                    {"100QA PSY", Vector3.new(-2566, 5518, -548), 1e17},
+                    {"10QI PSY", Vector3.new(-2599, 5518, -451), 1e19},
+                    {"1SX PSY", Vector3.new(-2597, 5554, -554), 1e21},
+                    {"250SX PSY", Vector3.new(-2631, 5571, -422), 2.5e23},
+                    {"60SP PSY", Vector3.new(-2629, 5550, -503), 6e25},
+                    {"150OC PSY", Vector3.new(-2742, 5631, -548), 1.5e29},
+                },
+                BC = {
+                    {"100 BT Chain Area", Vector3.new(365, 250, -447), 25e12},
+                    {"10K BT Chain Area", Vector3.new(357, 264, -490), 30e15},
+                    {"100K BT Chain Area", Vector3.new(1635, 260, 2248), 75e18},
+                    {"1M BT Chain Area", Vector3.new(-2305, 976, 1074), 200e21},
+                },
+            }
             local mainOptions = {
                 {"Fist Strength", "FS"}, {"Body Toughness", "BT"},
                 {"Psychic Power", "PSY"}, {"Body Chains", "BC"},
             }
-            local selectedMain = "FS"
-            local mainStatus = sectionCard("MAIN FARM • IDLE", "Selected: Fist Strength (FS). Area routing and training controller are not connected yet.", pageBody)
+            local selectedMain, selectedArea = "FS", 1
+            local mainEnabled, autoBestArea, flyToArea = false, false, true
+            local travelToken = 0
+            local function currentAreaList()
+                return areaOptions[selectedMain] or areaOptions.FS
+            end
+            local function updateMainStatus(message)
+                local label = mainStatus and mainStatus:FindFirstChildWhichIsA("TextLabel", true)
+                if label then label.Text = message end
+            end
+            local mainStatus = sectionCard("MAIN FARM • OFF", "Selected: Fist Strength (FS) • Stone", pageBody)
+            local areaButton = create("TextButton", {
+                Size = UDim2.new(1, -4, 0, 36), BackgroundColor3 = COLORS.Background,
+                BorderSizePixel = 0, Text = "AREA: Stone  •  tap to cycle",
+                TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold,
+                TextSize = 10, AutoButtonColor = false, LayoutOrder = 9,
+            }, pageBody)
+            corner(areaButton, 10)
+            stroke(areaButton, COLORS.Stroke, 0.5)
+            local function updateAreaLabel()
+                local list = currentAreaList()
+                selectedArea = math.clamp(selectedArea, 1, #list)
+                areaButton.Text = "AREA: " .. list[selectedArea][1] .. "  •  tap to cycle"
+                updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • " .. list[selectedArea][1])
+            end
+            local function travelToArea()
+                local list = currentAreaList()
+                local target = list[selectedArea]
+                if not target then return end
+                travelToken += 1
+                local token = travelToken
+                local character = player.Character
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                if not root then liveStatus.Text = "Main Farm: character/root part unavailable."; return end
+                liveStatus.Text = "Main Farm: travelling to " .. target[1] .. "..."
+                task.spawn(function()
+                    local destination = target[2]
+                    if flyToArea then
+                        -- Controlled upward clearance, then a smooth direct tween to the selected spot.
+                        local lift = root.Position + Vector3.new(0, 350, 0)
+                        local liftTween = TweenService:Create(root, TweenInfo.new(1.7, Enum.EasingStyle.Linear), {CFrame = CFrame.new(lift)})
+                        liftTween:Play()
+                        liftTween.Completed:Wait()
+                    end
+                    if token ~= travelToken or not mainEnabled then return end
+                    character = player.Character
+                    root = character and character:FindFirstChild("HumanoidRootPart")
+                    if not root then return end
+                    local distance = (root.Position - destination).Magnitude
+                    local duration = math.clamp(distance / 180, 1, 18)
+                    local move = TweenService:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {CFrame = CFrame.new(destination)})
+                    move:Play()
+                    move.Completed:Wait()
+                    if token ~= travelToken or not mainEnabled then return end
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    liveStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
+                    updateAreaLabel()
+                end)
+            end
+            areaButton.MouseButton1Click:Connect(function()
+                selectedArea = selectedArea % #currentAreaList() + 1
+                updateAreaLabel()
+                if mainEnabled then travelToArea() end
+            end)
             for _, item in ipairs(mainOptions) do
                 local button = create("TextButton", {
                     Size = UDim2.new(1, -4, 0, 34), BackgroundColor3 = COLORS.Background,
@@ -677,16 +776,51 @@ local pages = {
                 corner(button, 10)
                 stroke(button, COLORS.Stroke, 0.5)
                 button.MouseButton1Click:Connect(function()
-                    selectedMain = item[2]
-                    mainStatus:FindFirstChildWhichIsA("TextLabel", true).Text = "Selected: " .. item[1] .. " (" .. item[2] .. "). Area routing and training controller are not connected yet."
+                    selectedMain, selectedArea = item[2], 1
                     for _, sibling in ipairs(pageBody:GetChildren()) do
-                        if sibling:IsA("TextButton") then
+                        if sibling:IsA("TextButton") and sibling ~= areaButton then
                             sibling.BackgroundColor3 = sibling == button and COLORS.PanelAlt or COLORS.Background
                             sibling.TextColor3 = sibling == button and COLORS.Pink or COLORS.Text
                         end
                     end
+                    updateAreaLabel()
+                    if mainEnabled then travelToArea() end
                 end)
             end
+            settingRow("Main Farm", "Start/stop travel and farming at the selected stat area.", false, function(enabled)
+                mainEnabled = enabled
+                if enabled then travelToArea() else
+                    travelToken += 1
+                    liveStatus.Text = "Main Farm stopped."
+                end
+                updateAreaLabel()
+            end)
+            settingRow("Fly to Stat Area", "Use an upward clearance lift before smooth travel to the area.", true, function(enabled)
+                flyToArea = enabled
+            end)
+            settingRow("Auto Best Area", "Move to the highest area whose displayed stat requirement you meet.", false, function(enabled)
+                autoBestArea = enabled
+            end)
+            task.spawn(function()
+                while gui.Parent and liveCard.Parent do
+                    task.wait(5)
+                    if mainEnabled and autoBestArea then
+                        local key = selectedMain == "BC" and "BT" or selectedMain
+                        local value = readStat(key)
+                        local list = currentAreaList()
+                        local best = selectedArea
+                        for index, option in ipairs(list) do
+                            if value and value >= option[3] then best = index end
+                        end
+                        if best > selectedArea then
+                            selectedArea = best
+                            updateAreaLabel()
+                            travelToArea()
+                        end
+                    end
+                end
+            end)
+            updateAreaLabel()
 
             sectionCard("SUB FARM", "Independent options can run alongside the selected Main Farm target.", pageBody)
             settingRow("Movement Speed (MS)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
