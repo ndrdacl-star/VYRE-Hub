@@ -839,7 +839,11 @@ local pages = {
 
                 local selectedKey
                 for _, option in ipairs(options) do
-                    if option[1] == initialText then selectedKey = option[2] end
+                    if option[1] == initialText
+                        or option[2] == initialText
+                        or (option[1] .. " (" .. option[2] .. ")") == initialText then
+                        selectedKey = option[2]
+                    end
                 end
                 local optionButtons = {}
                 local function refreshOptions()
@@ -860,7 +864,7 @@ local pages = {
                         Text = "○ " .. option[2] .. "\n" .. option[1],
                         TextColor3 = COLORS.Muted,
                         Font = Enum.Font.GothamBold,
-                        TextSize = 17,
+                        TextSize = 21,
                         TextWrapped = true,
                         TextYAlignment = Enum.TextYAlignment.Center,
                         AutoButtonColor = false,
