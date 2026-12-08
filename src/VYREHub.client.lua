@@ -283,14 +283,59 @@ local function sectionCard(title, description)
 end
 
 local function infoCard(title, rows)
-    local card = create("Frame", { Size = UDim2.new(1, -4, 0, 42 + (#rows * 23)), BackgroundColor3 = COLORS.Panel, BorderSizePixel = 0 }, pageBody)
+    local rowHeight = 29
+    local rowGap = 6
+    local cardHeight = 42 + (#rows * (rowHeight + rowGap))
+    local card = create("Frame", {
+        Size = UDim2.new(1, -4, 0, cardHeight),
+        BackgroundColor3 = COLORS.Panel,
+        BorderSizePixel = 0,
+    }, pageBody)
     corner(card, 10)
     stroke(card, COLORS.Stroke, 0.35)
-    create("TextLabel", { Position = UDim2.fromOffset(15, 10), Size = UDim2.new(1, -30, 0, 18), BackgroundTransparency = 1, Text = title, TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, card)
+
+    create("TextLabel", {
+        Position = UDim2.fromOffset(15, 10),
+        Size = UDim2.new(1, -30, 0, 18),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = COLORS.Pink,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, card)
+
     for index, item in ipairs(rows) do
-        local line = create("Frame", { Position = UDim2.fromOffset(15, 34 + ((index - 1) * 23)), Size = UDim2.new(1, -30, 0, 20), BackgroundTransparency = 1 }, card)
-        create("TextLabel", { Size = UDim2.new(0.38, 0, 1, 0), BackgroundTransparency = 1, Text = item[1], TextColor3 = COLORS.Muted, Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left }, line)
-        create("TextLabel", { Position = UDim2.new(0.38, 0, 0, 0), Size = UDim2.new(0.62, 0, 1, 0), BackgroundTransparency = 1, Text = tostring(item[2]), TextColor3 = COLORS.Text, Font = Enum.Font.GothamSemibold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd }, line)
+        local line = create("Frame", {
+            Position = UDim2.fromOffset(12, 34 + ((index - 1) * (rowHeight + rowGap))),
+            Size = UDim2.new(1, -24, 0, rowHeight),
+            BackgroundColor3 = COLORS.PanelAlt,
+            BorderSizePixel = 0,
+        }, card)
+        corner(line, 7)
+        stroke(line, COLORS.Stroke, 0.65)
+
+        create("TextLabel", {
+            Position = UDim2.fromOffset(9, 0),
+            Size = UDim2.new(0.38, -9, 1, 0),
+            BackgroundTransparency = 1,
+            Text = item[1],
+            TextColor3 = COLORS.Muted,
+            Font = Enum.Font.Gotham,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, line)
+        create("TextLabel", {
+            Position = UDim2.new(0.38, 0, 0, 0),
+            Size = UDim2.new(0.62, -9, 1, 0),
+            BackgroundTransparency = 1,
+            Text = tostring(item[2]),
+            TextColor3 = COLORS.Text,
+            Font = Enum.Font.GothamSemibold,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+        }, line)
     end
 end
 
