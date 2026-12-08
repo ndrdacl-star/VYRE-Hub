@@ -691,8 +691,92 @@ local pages = {
             settingRow("Jump Force (JF)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
                 liveStatus.Text = enabled and "JF Sub Farm enabled in UI; training action is not connected." or "JF Sub Farm disabled."
             end)
-            settingRow("Fist Weight Auto Equip", "Select the highest eligible weight when the game tool is available.", false, function(enabled)
-                liveStatus.Text = enabled and "Fist Weight Auto Equip enabled in UI; equip request is not connected." or "Fist Weight Auto Equip disabled."
+            local fistWeightEnabled = false
+            local legWeightEnabled = false
+            local lastFistTier, lastLegTier, lastCharacter = nil, nil, nil
+            local fistTiers = {2.5e14, 3e16, 3e18, 3e20, 3.5e22, 3.5e24, 4e26}
+            local legTiers = {
+                {100, 500}, {5000, 10000}, {10000, 20000},
+                {50000, 50000}, {250000, 250000}, {1e6, 1e6},
+                {5e6, 5e6}, {25e6, 25e6}, {100e6, 100e6},
+            }
+            local remoteEvent = game:GetService("ReplicatedStorage"):FindFirstChild("RemoteEvent")
+
+            local function highestFistTier(value)
+                if not value then return nil end
+                local tier
+                for index, required in ipairs(fistTiers) do
+                    if value >= required then tier = index else break end
+                end
+                return tier
+            end
+
+            local function highestLegTier(ms, jf)
+                if not ms or not jf then return nil end
+                local tier
+                for index, required in ipairs(legTiers) do
+                    if ms >= required[1] and jf >= required[2] then
+                        tier = index
+                    else
+                        break
+                    end
+                end
+                return tier
+            end
+
+            settingRow("Fist Weight Auto Equip", "Automatically requests the highest unlocked tier allowed by your live FS. Requires the Fist Training2 tool.", false, function(enabled)
+                fistWeightEnabled = enabled
+                lastFistTier = nil
+                liveStatus.Text = enabled and "Fist Weight Auto Equip is monitoring your FS." or "Fist Weight Auto Equip disabled."
+            end)
+            settingRow("Leg Weight Auto Equip", "Automatically selects the highest tier allowed by both live MS and JF.", false, function(enabled)
+                legWeightEnabled = enabled
+                lastLegTier = nil
+                liveStatus.Text = enabled and "Leg Weight Auto Equip is monitoring MS and JF." or "Leg Weight Auto Equip disabled."
+            end)
+
+            task.spawn(function()
+                while gui.Parent and liveCard.Parent do
+                    local character = player.Character
+                    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                    local backpack = player:FindFirstChildOfClass("Backpack")
+                    if character ~= lastCharacter then
+                        lastCharacter = character
+                        lastFistTier, lastLegTier = nil, nil
+                    end
+
+                    if fistWeightEnabled then
+                        local tier = highestFistTier(readStat("FS"))
+                        local tool = (character and character:FindFirstChild("Fist Training2"))
+                            or (backpack and backpack:FindFirstChild("Fist Training2"))
+                        if tier and tool and humanoid and remoteEvent then
+                            if tool.Parent == backpack then humanoid:EquipTool(tool) end
+                            if tier ~= lastFistTier then
+                                remoteEvent:FireServer({"FistWeight_Request", tier})
+                                lastFistTier = tier
+                                liveStatus.Text = "Fist Weight: requested tier " .. tier .. "."
+                            end
+                        elseif not tool then
+                            liveStatus.Text = "Fist Weight: required Fist Training2 tool is not available."
+                        elseif not tier then
+                            liveStatus.Text = "Fist Weight: FS value is unavailable or below Weight I."
+                        end
+                    end
+
+                    if legWeightEnabled then
+                        local tier = highestLegTier(readStat("MS"), readStat("JF"))
+                        if tier and remoteEvent then
+                            if tier ~= lastLegTier then
+                                remoteEvent:FireServer({"EquipWeight_Request", tier})
+                                lastLegTier = tier
+                                liveStatus.Text = "Leg Weight: requested tier " .. tier .. "."
+                            end
+                        elseif not tier then
+                            liveStatus.Text = "Leg Weight: waiting for both MS and JF requirements."
+                        end
+                    end
+                    task.wait(1)
+                end
             end)
 
             task.spawn(function()
