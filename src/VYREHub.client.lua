@@ -1354,6 +1354,72 @@ local pages = {
                     end
                     return nil
                 end
+
+                -- Flight uses 3D spherecast steering rather than ground navmesh
+                -- pathfinding. It scans around blocked headings and smoothly turns
+                -- the existing in-game flight camera/input toward a clear direction.
+                local flightRayParams = RaycastParams.new()
+                flightRayParams.FilterType = Enum.RaycastFilterType.Exclude
+                flightRayParams.FilterDescendantsInstances = {root.Parent}
+                flightRayParams.IgnoreWater = true
+                flightRayParams.RespectCanCollide = true
+                local function findFlightDirection(destinationPosition)
+                    local offset = destinationPosition - root.Position
+                    if offset.Magnitude <= 0.1 then return targetAim end
+                    local desired = offset.Unit
+                    local scanDistance = math.clamp(offset.Magnitude, 12, 20)
+                    local castRadius = 2.5
+                    local directOk, directHit = pcall(function()
+                        return workspace:Spherecast(
+                            root.Position, castRadius, desired * scanDistance, flightRayParams
+                        )
+                    end)
+                    if directOk and not directHit then return desired end
+
+                    local referenceUp = math.abs(desired:Dot(Vector3.yAxis)) > 0.92
+                        and Vector3.new(0, 0, 1) or Vector3.yAxis
+                    local right = desired:Cross(referenceUp).Unit
+                    local up = right:Cross(desired).Unit
+                    local yawAngles = {0, -25, 25, -45, 45, -65, 65, -90, 90, 125, -125}
+                    local pitchAngles = {0, -20, 20, -38, 38}
+                    local bestDirection, bestScore = desired, -math.huge
+                    for _, yaw in ipairs(yawAngles) do
+                        for _, pitch in ipairs(pitchAngles) do
+                            if yaw ~= 0 or pitch == 0 then
+                                local yawOffset = math.tan(math.rad(yaw))
+                                local pitchOffset = math.tan(math.rad(pitch))
+                                local candidate = (desired + right * yawOffset + up * pitchOffset).Unit
+                                local hit
+                                local ok, result = pcall(function()
+                                    return workspace:Spherecast(
+                                        root.Position, castRadius, candidate * scanDistance, flightRayParams
+                                    )
+                                end)
+                                if ok then
+                                    hit = result
+                                else
+                                    local rayOk, rayResult = pcall(function()
+                                        return workspace:Raycast(
+                                            root.Position, candidate * scanDistance, flightRayParams
+                                        )
+                                    end)
+                                    if rayOk then hit = rayResult end
+                                end
+                                local clearance = hit and hit.Distance or scanDistance
+                                local alignment = candidate:Dot(desired)
+                                local continuity = candidate:Dot(aim)
+                                local score = alignment * 10 + clearance * 0.12 + continuity * 0.35
+                                if not hit then score += 100 end
+                                if score > bestScore then
+                                    bestScore = score
+                                    bestDirection = candidate
+                                end
+                            end
+                        end
+                    end
+                    return bestDirection
+                end
+
                 local currentTarget = resolvePoint(points[1])
                 if not currentTarget then
                     restore()
@@ -1378,9 +1444,9 @@ local pages = {
                             cam.CameraSubject = nil
                         end
                         if os.clock() >= liftUntil and alive() then
-                            local delta = currentTarget - root.Position
-                            if delta.Magnitude > 0.1 then targetAim = delta.Unit end
-                            aim = aim:Lerp(targetAim, math.min(1, dt * 7))
+                            -- targetAim is updated by the 3D flight obstacle scanner
+                            -- while travelling; camera easing keeps steering smooth.
+                            aim = aim:Lerp(targetAim, math.min(1, dt * 5))
                         end
                         if aim.Magnitude > 0.01 then aim = aim.Unit end
                         local cameraPosition = root.Position - aim * 16 + Vector3.new(0, 3, 0)
@@ -1431,7 +1497,12 @@ local pages = {
                     else
                         bestDistance, progressAt = math.huge, os.clock()
                         local lastMotionPosition, lastMotionAt = root.Position, os.clock()
+                        local nextSteeringUpdate = 0
                         while alive() do
+                            if os.clock() >= nextSteeringUpdate then
+                                targetAim = findFlightDirection(pointPosition)
+                                nextSteeringUpdate = os.clock() + 0.12
+                            end
                             local distance = (pointPosition - root.Position).Magnitude
                             local arrivalRadius = pointIndex == #points and 35 or 4
                             if distance <= arrivalRadius then break end
