@@ -241,22 +241,32 @@ local function clearPage()
     end
 end
 
-local function sectionCard(title, description)
+local function introCard(card, delay)
+    local target = card.Position
+    card.Position = target + UDim2.fromOffset(0, 12)
+    card.BackgroundTransparency = 1
+    task.delay(delay or 0, function()
+        if not card.Parent then return end
+        tween(card, { Position = target, BackgroundTransparency = 0 }, 0.32)
+    end)
+end
+
+local function sectionCard(title, description, parent, position, size)
+    parent = parent or pageBody
     local card = create("Frame", {
-        Size = UDim2.new(1, -4, 0, 82),
+        Position = position or UDim2.new(),
+        Size = size or UDim2.new(1, -4, 0, 82),
         BackgroundColor3 = COLORS.Panel,
         BorderSizePixel = 0,
-    }, pageBody)
+    }, parent)
     corner(card, 10)
-    stroke(card, COLORS.Stroke, 0.35)
-
+    local outline = stroke(card, COLORS.Stroke, 0.35)
     create("Frame", {
         Position = UDim2.fromOffset(0, 13),
         Size = UDim2.new(0, 3, 0, 34),
         BackgroundColor3 = COLORS.Crimson,
         BorderSizePixel = 0,
     }, card)
-
     create("TextLabel", {
         Position = UDim2.fromOffset(16, 15),
         Size = UDim2.new(1, -30, 0, 20),
@@ -267,7 +277,6 @@ local function sectionCard(title, description)
         TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, card)
-
     create("TextLabel", {
         Position = UDim2.fromOffset(16, 39),
         Size = UDim2.new(1, -30, 0, 26),
@@ -280,20 +289,22 @@ local function sectionCard(title, description)
         TextXAlignment = Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Top,
     }, card)
+    introCard(card, 0.04)
+    return card
 end
 
-local function infoCard(title, rows)
-    local rowHeight = 29
-    local rowGap = 6
+local function infoCard(title, rows, parent, position, size)
+    parent = parent or pageBody
+    local rowHeight, rowGap = 29, 6
     local cardHeight = 42 + (#rows * (rowHeight + rowGap))
     local card = create("Frame", {
-        Size = UDim2.new(1, -4, 0, cardHeight),
+        Position = position or UDim2.new(),
+        Size = size or UDim2.new(1, -4, 0, cardHeight),
         BackgroundColor3 = COLORS.Panel,
         BorderSizePixel = 0,
-    }, pageBody)
+    }, parent)
     corner(card, 10)
-    stroke(card, COLORS.Stroke, 0.35)
-
+    local outline = stroke(card, COLORS.Stroke, 0.35)
     create("TextLabel", {
         Position = UDim2.fromOffset(15, 10),
         Size = UDim2.new(1, -30, 0, 18),
@@ -304,7 +315,6 @@ local function infoCard(title, rows)
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, card)
-
     for index, item in ipairs(rows) do
         local line = create("Frame", {
             Position = UDim2.fromOffset(12, 34 + ((index - 1) * (rowHeight + rowGap))),
@@ -314,7 +324,6 @@ local function infoCard(title, rows)
         }, card)
         corner(line, 7)
         stroke(line, COLORS.Stroke, 0.65)
-
         create("TextLabel", {
             Position = UDim2.fromOffset(9, 0),
             Size = UDim2.new(0.38, -9, 1, 0),
@@ -337,19 +346,58 @@ local function infoCard(title, rows)
             TextTruncate = Enum.TextTruncate.AtEnd,
         }, line)
     end
+    introCard(card, 0.08)
+    return card
 end
 
-local function discordCard()
-    local card = create("Frame", { Size = UDim2.new(1, -4, 0, 78), BackgroundColor3 = COLORS.Panel, BorderSizePixel = 0 }, pageBody)
+local function discordCard(parent, position, size)
+    local card = create("Frame", {
+        Position = position or UDim2.new(),
+        Size = size or UDim2.new(1, -4, 0, 94),
+        BackgroundColor3 = COLORS.Panel,
+        BorderSizePixel = 0,
+    }, parent or pageBody)
     corner(card, 10)
-    stroke(card, COLORS.Stroke, 0.35)
-    create("TextLabel", { Position = UDim2.fromOffset(15, 10), Size = UDim2.new(1, -150, 0, 18), BackgroundTransparency = 1, Text = "JOIN THE DISCORD", TextColor3 = COLORS.Text, Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left }, card)
-    create("TextLabel", { Position = UDim2.fromOffset(15, 32), Size = UDim2.new(1, -150, 0, 28), BackgroundTransparency = 1, Text = "News, updates, support and community.", TextColor3 = COLORS.Muted, Font = Enum.Font.Gotham, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, card)
-    local join = create("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -13, 0.5, 0), Size = UDim2.fromOffset(112, 32), BackgroundColor3 = COLORS.Crimson, Text = "OPEN DISCORD", TextColor3 = COLORS.Text, Font = Enum.Font.GothamBold, TextSize = 9, AutoButtonColor = false }, card)
-    corner(join, 8)
+    local outline = stroke(card, COLORS.Stroke, 0.35)
+    create("TextLabel", {
+        Position = UDim2.fromOffset(15, 12),
+        Size = UDim2.new(1, -30, 0, 18),
+        BackgroundTransparency = 1,
+        Text = "JOIN THE DISCORD",
+        TextColor3 = COLORS.Text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, card)
+    create("TextLabel", {
+        Position = UDim2.fromOffset(15, 34),
+        Size = UDim2.new(1, -30, 0, 24),
+        BackgroundTransparency = 1,
+        Text = "News, updates, support and community.",
+        TextColor3 = COLORS.Muted,
+        Font = Enum.Font.Gotham,
+        TextSize = 9,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, card)
+    local join = create("TextButton", {
+        Position = UDim2.fromOffset(15, 65),
+        Size = UDim2.new(1, -30, 0, 27),
+        BackgroundColor3 = COLORS.Crimson,
+        Text = "OPEN DISCORD",
+        TextColor3 = COLORS.Text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        AutoButtonColor = false,
+    }, card)
+    corner(join, 7)
+    join.MouseEnter:Connect(function() tween(join, { BackgroundColor3 = COLORS.Pink }, 0.15) end)
+    join.MouseLeave:Connect(function() tween(join, { BackgroundColor3 = COLORS.Crimson }, 0.15) end)
     join.MouseButton1Click:Connect(function()
         pcall(function() GuiService:OpenBrowserWindow("https://discord.gg/gJBqkcGbj") end)
     end)
+    introCard(card, 0.12)
+    return card
 end
 
 local function settingRow(title, description, initial, onChanged)
@@ -415,8 +463,26 @@ local pages = {
     Home = {
         subtitle = "Your hub, your controls.",
         render = function()
-            sectionCard("WELCOME TO VYRE", "Your control center for the game. Check your player and game details below, and join our Discord for news and support.")
-            discordCard()
+            local dashboard = create("Frame", {
+                Name = "HomeDashboard",
+                Size = UDim2.new(1, -4, 0, 510),
+                BackgroundTransparency = 1,
+            }, pageBody)
+
+            sectionCard(
+                "WELCOME TO VYRE",
+                "Your control center for the game. Check your player and game details below, and join our Discord for news and support.",
+                dashboard,
+                UDim2.fromOffset(0, 0),
+                UDim2.new(1, 0, 0, 82)
+            )
+
+            discordCard(
+                dashboard,
+                UDim2.new(0, 0, 0, 94),
+                UDim2.new(0.43, -6, 0, 128)
+            )
+
             local accountType = player.MembershipType == Enum.MembershipType.Premium and "Premium" or "Standard"
             infoCard("YOUR PROFILE", {
                 {"Display name", player.DisplayName},
@@ -424,7 +490,8 @@ local pages = {
                 {"User ID", player.UserId},
                 {"Account age", tostring(player.AccountAge) .. " days"},
                 {"Membership", accountType},
-            })
+            }, dashboard, UDim2.new(0.43, 6, 0, 94), UDim2.new(0.57, -6, 0, 217))
+
             local gameName = "Unknown experience"
             local creatorName = "Unknown creator"
             local success, productInfo = pcall(function()
@@ -440,8 +507,15 @@ local pages = {
                 {"Place ID", game.PlaceId},
                 {"Universe ID", game.GameId},
                 {"Players here", #Players:GetPlayers()},
-            })
-            sectionCard("VYRE HUB", "Version: UI foundation • Theme: Crimson / Pink / Violet")
+            }, dashboard, UDim2.new(0, 0, 0, 231), UDim2.new(1, 0, 0, 217))
+
+            sectionCard(
+                "VYRE HUB",
+                "Version: UI foundation • Theme: Crimson / Pink / Violet",
+                dashboard,
+                UDim2.new(0, 0, 0, 458),
+                UDim2.new(1, 0, 0, 52)
+            )
         end,
     },
     Combat = {
