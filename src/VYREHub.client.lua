@@ -549,6 +549,8 @@ local pages = {
                 { Name = "Psychic Power", Short = "PSY", Description = "Train your psychic power." },
                 { Name = "Movement Speed", Short = "MS", Description = "Train your movement speed." },
                 { Name = "Jump Force", Short = "JF", Description = "Train your jump force." },
+                { Name = "Body Chains", Short = "BC", Description = "Use body chains while training." },
+                { Name = "Fist Weights", Short = "FW", Description = "Use fist weights while training." },
             }
             local selectedStat = stats[1]
 
@@ -585,7 +587,7 @@ local pages = {
             }, selectedCard)
 
             local optionsCard = create("Frame", {
-                Size = UDim2.new(1, -4, 0, 5 * 54 + 16),
+                Size = UDim2.new(1, -4, 0, #stats * 54 + (#stats - 1) * 6 + 16),
                 BackgroundColor3 = COLORS.Panel,
                 BorderSizePixel = 0,
                 LayoutOrder = 3,
