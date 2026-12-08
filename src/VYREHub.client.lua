@@ -1522,13 +1522,10 @@ local pages = {
                                 break
                             end
 
-                            -- Match the requested flight throttle: half input normally,
-                            -- then only 10% forward input inside 100 studs of a waypoint.
-                            local dutyCycle = distance <= 100 and 0.10 or 0.50
-                            local cycleDuration = 1
-                            local shouldMove = (os.clock() % cycleDuration) < dutyCycle
-                            if shouldMove ~= flightForward then
-                                setFlightForward(shouldMove)
+                            -- Keep the game's real flight input continuously held.
+                            -- Do not pulse/toggle forward input to simulate a speed change.
+                            if not flightForward then
+                                setFlightForward(true)
                             end
 
                             if distance < bestDistance - 3 then
