@@ -102,7 +102,45 @@ local bubbleGradient = create("UIGradient", {
     Color = ColorSequence.new(COLORS.Violet, COLORS.Crimson),
     Rotation = 45,
 }, bubble)
-bubble.MouseButton1Click:Connect(function()
+local bubbleDragging = false
+local bubbleMoved = false
+local bubbleDragInput, bubbleDragStart, bubbleStartPosition
+bubble.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        bubbleDragging = true
+        bubbleMoved = false
+        bubbleDragStart = input.Position
+        bubbleStartPosition = bubble.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                bubbleDragging = false
+            end
+        end)
+    end
+end)
+bubble.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        bubbleDragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if bubbleDragging and (input == bubbleDragInput or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - bubbleDragStart
+        if math.abs(delta.X) + math.abs(delta.Y) > 6 then bubbleMoved = true end
+        if bubbleMoved then
+            local camera = workspace.CurrentCamera
+            local viewport = camera and camera.ViewportSize or Vector2.new(800, 600)
+            local x = math.clamp(bubbleStartPosition.X.Offset + delta.X, 30, viewport.X - 30)
+            local y = math.clamp(bubbleStartPosition.Y.Offset + delta.Y, 30, viewport.Y - 30)
+            bubble.Position = UDim2.fromOffset(x, y)
+        end
+    end
+end)
+bubble.Activated:Connect(function()
+    if bubbleMoved then
+        bubbleMoved = false
+        return
+    end
     bubble.Visible = false
     shell.Visible = true
     fitToScreen()
@@ -453,7 +491,7 @@ end
 
 local function settingRow(title, description, initial, onChanged)
     local row = create("Frame", {
-        Size = UDim2.new(1, -4, 0, 64),
+        Size = UDim2.new(1, -4, 0, 70),
         BackgroundColor3 = COLORS.Panel,
         BorderSizePixel = 0,
     }, pageBody)
@@ -472,23 +510,25 @@ local function settingRow(title, description, initial, onChanged)
 
     create("TextLabel", {
         Position = UDim2.fromOffset(14, 10),
-        Size = UDim2.new(1, -100, 0, 18),
+        Size = UDim2.new(1, -112, 0, 20),
         BackgroundTransparency = 1,
         Text = title,
         TextColor3 = COLORS.Text,
         Font = Enum.Font.GothamSemibold,
-        TextSize = 11,
+        TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, row)
 
     create("TextLabel", {
-        Position = UDim2.fromOffset(14, 31),
-        Size = UDim2.new(1, -100, 0, 18),
+        Position = UDim2.fromOffset(14, 34),
+        Size = UDim2.new(1, -112, 0, 24),
         BackgroundTransparency = 1,
         Text = description,
         TextColor3 = COLORS.Muted,
         Font = Enum.Font.Gotham,
         TextSize = 9,
+        TextWrapped = true,
+        TextYAlignment = Enum.TextYAlignment.Center,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, row)
 
@@ -496,7 +536,7 @@ local function settingRow(title, description, initial, onChanged)
     local toggle = create("TextButton", {
         AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -14, 0.5, 0),
-        Size = UDim2.fromOffset(42, 23),
+        Size = UDim2.fromOffset(48, 26),
         BackgroundColor3 = enabled and COLORS.Crimson or COLORS.Off,
         Text = "",
         AutoButtonColor = false,
@@ -509,8 +549,8 @@ local function settingRow(title, description, initial, onChanged)
     }, toggle)
 
     local knob = create("Frame", {
-        Position = enabled and UDim2.new(1, -20, 0, 3) or UDim2.fromOffset(3, 3),
-        Size = UDim2.fromOffset(17, 17),
+        Position = enabled and UDim2.new(1, -23, 0, 3) or UDim2.fromOffset(3, 3),
+        Size = UDim2.fromOffset(20, 20),
         BackgroundColor3 = COLORS.Text,
         BorderSizePixel = 0,
     }, toggle)
@@ -520,7 +560,7 @@ local function settingRow(title, description, initial, onChanged)
         enabled = not enabled
         tween(toggle, { BackgroundColor3 = enabled and COLORS.Violet or COLORS.Off })
         toggleGradient.Color = ColorSequence.new(enabled and COLORS.Violet or COLORS.Off, enabled and COLORS.Crimson or COLORS.PanelAlt)
-        tween(knob, { Position = enabled and UDim2.new(1, -20, 0, 3) or UDim2.fromOffset(3, 3) })
+        tween(knob, { Position = enabled and UDim2.new(1, -23, 0, 3) or UDim2.fromOffset(3, 3) })
         if onChanged then onChanged(enabled) end
     end)
     return row
@@ -669,47 +709,19 @@ local pages = {
                 return tostring(math.floor(value * 100 + 0.5) / 100)
             end
 
-            local liveCard = create("Frame", {
-                Size = UDim2.new(1, -4, 0, 142), BackgroundColor3 = COLORS.Panel,
-                BorderSizePixel = 0, LayoutOrder = 1,
+            local farmStatus = create("TextLabel", {
+                Size = UDim2.new(1, -4, 0, 30),
+                BackgroundColor3 = COLORS.PanelAlt,
+                BorderSizePixel = 0,
+                Text = "READY  •  Select a farm option to begin.",
+                TextColor3 = COLORS.Lavender,
+                Font = Enum.Font.GothamMedium,
+                TextSize = 9,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                LayoutOrder = 99,
             }, pageBody)
-            corner(liveCard, 15)
-            stroke(liveCard, COLORS.Stroke, 0.35)
-            create("TextLabel", {
-                Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 18),
-                BackgroundTransparency = 1, Text = "YOUR LIVE STATS",
-                TextColor3 = COLORS.Pink, Font = Enum.Font.GothamBold, TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Left,
-            }, liveCard)
-            local liveLabels = {}
-            local keys = {"FS", "BT", "PSY", "MS", "JF"}
-            for index, key in ipairs(keys) do
-                local x = (index - 1) % 2
-                local y = math.floor((index - 1) / 2)
-                local cell = create("Frame", {
-                    Position = UDim2.fromOffset(12 + x * 0.5 * 0 + x * 0, 0),
-                    Size = UDim2.new(0.5, -18, 0, 28),
-                    BackgroundTransparency = 1,
-                }, liveCard)
-                cell.Position = UDim2.new(x * 0.5, 8, 0, 34 + y * 31)
-                create("TextLabel", {
-                    Size = UDim2.new(0.56, 0, 1, 0), BackgroundTransparency = 1,
-                    Text = key, TextColor3 = COLORS.Muted, Font = Enum.Font.GothamBold,
-                    TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
-                }, cell)
-                liveLabels[key] = create("TextLabel", {
-                    Position = UDim2.new(0.56, 0, 0, 0), Size = UDim2.new(0.44, 0, 1, 0),
-                    BackgroundTransparency = 1, Text = "--", TextColor3 = COLORS.Text,
-                    Font = Enum.Font.GothamSemibold, TextSize = 9,
-                    TextXAlignment = Enum.TextXAlignment.Right,
-                }, cell)
-            end
-            local liveStatus = create("TextLabel", {
-                Position = UDim2.new(0, 12, 1, -19), Size = UDim2.new(1, -24, 0, 14),
-                BackgroundTransparency = 1, Text = "Reading your own replicated stats.",
-                TextColor3 = COLORS.Muted, Font = Enum.Font.Gotham, TextSize = 8,
-                TextXAlignment = Enum.TextXAlignment.Left,
-            }, liveCard)
+            corner(farmStatus, 10)
+            stroke(farmStatus, COLORS.Stroke, 0.35)
 
             sectionCard("MAIN FARM", "Select a stat and training area, then start or stop the farm. Auto Best Area upgrades within the selected stat.", pageBody)
             local areaOptions = {
@@ -787,7 +799,7 @@ local pages = {
                 local token = travelToken
                 local character = player.Character
                 local root = character and character:FindFirstChild("HumanoidRootPart")
-                if not root then liveStatus.Text = "Main Farm: character/root part unavailable."; return end
+                if not root then farmStatus.Text = "Main Farm: character/root part unavailable."; return end
                 liveStatus.Text = "Main Farm: travelling to " .. target[1] .. "..."
                 task.spawn(function()
                     local destination = target[2]
@@ -854,7 +866,7 @@ local pages = {
                 autoBestArea = enabled
             end)
             task.spawn(function()
-                while gui.Parent and liveCard.Parent do
+                while gui.Parent do
                     task.wait(5)
                     if mainEnabled and autoBestArea then
                         local key = selectedMain == "BC" and "BT" or selectedMain
@@ -969,14 +981,6 @@ local pages = {
                 end
             end)
 
-            task.spawn(function()
-                while gui.Parent and liveCard.Parent do
-                    for _, key in ipairs(keys) do
-                        liveLabels[key].Text = pretty(readStat(key))
-                    end
-                    task.wait(0.5)
-                end
-            end)
         end,
     },
     Navigation = {
