@@ -1037,7 +1037,7 @@ local pages = {
 
                 while alive() do
                     local distance = (destination - root.Position).Magnitude
-                    if distance <= 25 then break end
+                    if distance <= 4 then break end
                     if distance < bestDistance - 3 then
                         bestDistance, progressAt = distance, os.clock()
                     elseif os.clock() - progressAt > 7 then
@@ -1047,7 +1047,6 @@ local pages = {
                     RunService.Heartbeat:Wait()
                 end
                 if not alive() then restore(); return false, "cancelled" end
-                restore()
 
                 local remaining = (destination - root.Position).Magnitude
                 if remaining > 4 and remaining <= 35 then
@@ -1057,10 +1056,17 @@ local pages = {
                     activeTravelTween = finalTween
                     finalTween:Play()
                     if finalTween.Completed:Wait() ~= Enum.PlaybackState.Completed or not alive() then
+                        restore()
                         return false, "cancelled"
                     end
                 end
 
+                -- Stop forward flight at the exact target, but keep POV tracking until grounded.
+                if flightHeld then
+                    sendFlightKey(Enum.KeyCode.W, false)
+                    flightHeld = false
+                end
+                setFlightStick(false)
                 if alive() and humanoid.FloorMaterial == Enum.Material.Air then
                     jumpOnce()
                     local landBy = os.clock() + 6
@@ -1068,8 +1074,9 @@ local pages = {
                         task.wait(0.1)
                     end
                 end
-                return alive() and humanoid.FloorMaterial ~= Enum.Material.Air,
-                    alive() and nil or "cancelled"
+                local landed = alive() and humanoid.FloorMaterial ~= Enum.Material.Air
+                restore()
+                return landed, alive() and nil or "cancelled"
             end
             local function stopMainFarm()
                 mainEnabled = false
