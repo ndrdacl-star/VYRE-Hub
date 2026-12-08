@@ -110,7 +110,7 @@ bubble.InputBegan:Connect(function(input)
         bubbleDragging = true
         bubbleMoved = false
         bubbleDragStart = input.Position
-        bubbleStartPosition = bubble.Position
+        bubbleStartPosition = UDim2.fromOffset(bubble.AbsolutePosition.X + bubble.AbsoluteSize.X / 2, bubble.AbsolutePosition.Y + bubble.AbsoluteSize.Y / 2)
         input.Changed:Connect(function()
             if input.UserInputState == Enum.UserInputState.End then
                 bubbleDragging = false
@@ -800,7 +800,7 @@ local pages = {
                 local character = player.Character
                 local root = character and character:FindFirstChild("HumanoidRootPart")
                 if not root then farmStatus.Text = "Main Farm: character/root part unavailable."; return end
-                liveStatus.Text = "Main Farm: travelling to " .. target[1] .. "..."
+                farmStatus.Text = "Main Farm: travelling to " .. target[1] .. "..."
                 task.spawn(function()
                     local destination = target[2]
                     if flyToArea then
@@ -821,7 +821,7 @@ local pages = {
                     move.Completed:Wait()
                     if token ~= travelToken or not mainEnabled then return end
                     root.AssemblyLinearVelocity = Vector3.zero
-                    liveStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
+                    farmStatus.Text = "Main Farm: reached " .. target[1] .. ". Equip the matching in-game training tool if required."
                     updateAreaLabel()
                 end)
             end
@@ -855,7 +855,7 @@ local pages = {
                 mainEnabled = enabled
                 if enabled then travelToArea() else
                     travelToken += 1
-                    liveStatus.Text = "Main Farm stopped."
+                    farmStatus.Text = "Main Farm stopped."
                 end
                 updateAreaLabel()
             end)
@@ -888,10 +888,10 @@ local pages = {
 
             sectionCard("SUB FARM", "Independent options can run alongside the selected Main Farm target.", pageBody)
             settingRow("Movement Speed (MS)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
-                liveStatus.Text = enabled and "MS Sub Farm enabled in UI; training action is not connected." or "MS Sub Farm disabled."
+                farmStatus.Text = enabled and "MS Sub Farm enabled in UI; training action is not connected." or "MS Sub Farm disabled."
             end)
             settingRow("Jump Force (JF)", "Sub Farm toggle • does not change the Main Farm area.", false, function(enabled)
-                liveStatus.Text = enabled and "JF Sub Farm enabled in UI; training action is not connected." or "JF Sub Farm disabled."
+                farmStatus.Text = enabled and "JF Sub Farm enabled in UI; training action is not connected." or "JF Sub Farm disabled."
             end)
             local fistWeightEnabled = false
             local legWeightEnabled = false
@@ -929,16 +929,16 @@ local pages = {
             settingRow("Fist Weight Auto Equip", "Automatically requests the highest unlocked tier allowed by your live FS. Requires the Fist Training2 tool.", false, function(enabled)
                 fistWeightEnabled = enabled
                 lastFistTier = nil
-                liveStatus.Text = enabled and "Fist Weight Auto Equip is monitoring your FS." or "Fist Weight Auto Equip disabled."
+                farmStatus.Text = enabled and "Fist Weight Auto Equip is monitoring your FS." or "Fist Weight Auto Equip disabled."
             end)
             settingRow("Leg Weight Auto Equip", "Automatically selects the highest tier allowed by both live MS and JF.", false, function(enabled)
                 legWeightEnabled = enabled
                 lastLegTier = nil
-                liveStatus.Text = enabled and "Leg Weight Auto Equip is monitoring MS and JF." or "Leg Weight Auto Equip disabled."
+                farmStatus.Text = enabled and "Leg Weight Auto Equip is monitoring MS and JF." or "Leg Weight Auto Equip disabled."
             end)
 
             task.spawn(function()
-                while gui.Parent and liveCard.Parent do
+                while gui.Parent and pageBody.Parent do
                     local character = player.Character
                     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
                     local backpack = player:FindFirstChildOfClass("Backpack")
@@ -956,12 +956,12 @@ local pages = {
                             if tier ~= lastFistTier then
                                 remoteEvent:FireServer({"FistWeight_Request", tier})
                                 lastFistTier = tier
-                                liveStatus.Text = "Fist Weight: requested tier " .. tier .. "."
+                                farmStatus.Text = "Fist Weight: requested tier " .. tier .. "."
                             end
                         elseif not tool then
-                            liveStatus.Text = "Fist Weight: required Fist Training2 tool is not available."
+                            farmStatus.Text = "Fist Weight: required Fist Training2 tool is not available."
                         elseif not tier then
-                            liveStatus.Text = "Fist Weight: FS value is unavailable or below Weight I."
+                            farmStatus.Text = "Fist Weight: FS value is unavailable or below Weight I."
                         end
                     end
 
@@ -971,10 +971,10 @@ local pages = {
                             if tier ~= lastLegTier then
                                 remoteEvent:FireServer({"EquipWeight_Request", tier})
                                 lastLegTier = tier
-                                liveStatus.Text = "Leg Weight: requested tier " .. tier .. "."
+                                farmStatus.Text = "Leg Weight: requested tier " .. tier .. "."
                             end
                         elseif not tier then
-                            liveStatus.Text = "Leg Weight: waiting for both MS and JF requirements."
+                            farmStatus.Text = "Leg Weight: waiting for both MS and JF requirements."
                         end
                     end
                     task.wait(1)
