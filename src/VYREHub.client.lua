@@ -970,6 +970,209 @@ local pages = {
                 updateMainStatus((mainEnabled and "MAIN FARM • ON" or "MAIN FARM • OFF") .. " | " .. selectedMain .. " • AUTO: " .. list[selectedArea][1])
             end
             local activeTravelTween
+            -- Ground navigation is kept separate from game flight. This is the
+            -- supplied StandaloneNavigation pathfinding implementation, used only
+            -- for route points explicitly marked mode = "walk".
+            local PathfindingService = game:GetService("PathfindingService")
+            local Workspace = game:GetService("Workspace")
+            local GroundNavigation = {}
+            GroundNavigation.__index = GroundNavigation
+            local GROUND_DEFAULTS = {
+                AgentRadius = 3,
+                AgentHeight = 6,
+                AgentCanJump = true,
+                AgentCanClimb = true,
+                WaypointSpacing = 4,
+                ArrivalDistance = 4,
+                MoveTimeout = 8,
+                MaxReplans = 5,
+                ReplanDelay = 0.15,
+                ObstacleCheckDistance = 10,
+                SpherecastRadius = 2.5,
+            }
+            local function mergeGroundOptions(options)
+                local result = {}
+                for key, value in pairs(GROUND_DEFAULTS) do result[key] = value end
+                for key, value in pairs(options or {}) do result[key] = value end
+                return result
+            end
+            local function getGroundCharacterParts(character)
+                if not character then return nil, nil end
+                local humanoid = character:FindFirstChildOfClass("Humanoid")
+                local root = character:FindFirstChild("HumanoidRootPart")
+                if not humanoid or not root or humanoid.Health <= 0 then return nil, nil end
+                return humanoid, root
+            end
+            function GroundNavigation.new()
+                return setmetatable({
+                    _stopped = false,
+                    _activePath = nil,
+                    _blockedConnection = nil,
+                }, GroundNavigation)
+            end
+            function GroundNavigation:Stop()
+                self._stopped = true
+                if self._blockedConnection then
+                    self._blockedConnection:Disconnect()
+                    self._blockedConnection = nil
+                end
+                if self._activePath then
+                    self._activePath:Destroy()
+                    self._activePath = nil
+                end
+            end
+            function GroundNavigation:_makeRaycastParams(character)
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                params.FilterDescendantsInstances = {character}
+                params.IgnoreWater = true
+                params.RespectCanCollide = true
+                return params
+            end
+            function GroundNavigation:IsSegmentClear(character, fromPosition, toPosition, radius)
+                local offset = toPosition - fromPosition
+                local distance = offset.Magnitude
+                if distance <= 0.05 then return true, nil end
+                local params = self:_makeRaycastParams(character)
+                local castRadius = radius or GROUND_DEFAULTS.SpherecastRadius
+                local ok, result = pcall(function()
+                    return Workspace:Spherecast(fromPosition, castRadius, offset, params)
+                end)
+                if not ok then result = Workspace:Raycast(fromPosition, offset, params) end
+                return result == nil, result
+            end
+            function GroundNavigation:FindClearDirection(character, origin, desiredDirection, distance, radius)
+                if desiredDirection.Magnitude <= 0.001 then return nil, false, nil end
+                local desired = desiredDirection.Unit
+                local params = self:_makeRaycastParams(character)
+                local castRadius = radius or GROUND_DEFAULTS.SpherecastRadius
+                local scanDistance = distance or GROUND_DEFAULTS.ObstacleCheckDistance
+                local angles = {0, 25, -25, 45, -45, 70, -70, 100, -100, 135, -135, 180}
+                local up = Vector3.new(0, 1, 0)
+                local base = Vector3.new(desired.X, 0, desired.Z)
+                if base.Magnitude <= 0.001 then
+                    base = Vector3.new(0, 0, -1)
+                else
+                    base = base.Unit
+                end
+                for _, angle in ipairs(angles) do
+                    local candidate = CFrame.fromAxisAngle(up, math.rad(angle)):VectorToWorldSpace(base)
+                    local ok, result = pcall(function()
+                        return Workspace:Spherecast(origin, castRadius, candidate * scanDistance, params)
+                    end)
+                    local hit = result
+                    local clear = ok and result == nil
+                    if not ok then
+                        hit = Workspace:Raycast(origin, candidate * scanDistance, params)
+                        clear = hit == nil
+                    end
+                    if clear then return candidate.Unit, true, nil end
+                end
+                return nil, false, nil
+            end
+            function GroundNavigation:_computePath(startPosition, destination, options)
+                local path = PathfindingService:CreatePath({
+                    AgentRadius = options.AgentRadius,
+                    AgentHeight = options.AgentHeight,
+                    AgentCanJump = options.AgentCanJump,
+                    AgentCanClimb = options.AgentCanClimb,
+                    WaypointSpacing = options.WaypointSpacing,
+                })
+                local ok, err = pcall(function() path:ComputeAsync(startPosition, destination) end)
+                if not ok or path.Status ~= Enum.PathStatus.Success then
+                    local status = path.Status
+                    path:Destroy()
+                    return nil, err or ("Path status: " .. tostring(status))
+                end
+                return path, nil
+            end
+            function GroundNavigation:Navigate(character, destination, suppliedOptions)
+                self:Stop()
+                self._stopped = false
+                local options = mergeGroundOptions(suppliedOptions)
+                local humanoid, root = getGroundCharacterParts(character)
+                if not humanoid then
+                    return false, "Character is missing a living Humanoid or HumanoidRootPart"
+                end
+                if typeof(destination) ~= "Vector3" then
+                    return false, "Destination must be a Vector3"
+                end
+                local replans = 0
+                while not self._stopped and humanoid.Health > 0 do
+                    if (root.Position - destination).Magnitude <= options.ArrivalDistance then
+                        humanoid:MoveTo(root.Position)
+                        return true, "Arrived"
+                    end
+                    local path, pathError = self:_computePath(root.Position, destination, options)
+                    if not path then
+                        replans += 1
+                        if replans > options.MaxReplans then
+                            return false, "Unable to compute a clear path: " .. tostring(pathError)
+                        end
+                        task.wait(options.ReplanDelay)
+                        continue
+                    end
+                    self._activePath = path
+                    local waypoints = path:GetWaypoints()
+                    local blocked = false
+                    local blockedConnection = path.Blocked:Connect(function(blockedIndex)
+                        if blockedIndex >= 1 then blocked = true end
+                    end)
+                    self._blockedConnection = blockedConnection
+                    local pathSucceeded = true
+                    for index, waypoint in ipairs(waypoints) do
+                        if self._stopped or humanoid.Health <= 0 or blocked then
+                            pathSucceeded = false
+                            break
+                        end
+                        if waypoint.Action == Enum.PathWaypointAction.Jump then humanoid.Jump = true end
+                        local clear = self:IsSegmentClear(
+                            character, root.Position, waypoint.Position, options.SpherecastRadius
+                        )
+                        if not clear and index > 1 then
+                            pathSucceeded = false
+                            break
+                        end
+                        humanoid:MoveTo(waypoint.Position)
+                        local reached = false
+                        local finishedConnection = humanoid.MoveToFinished:Connect(function(success)
+                            reached = success
+                        end)
+                        local deadline = os.clock() + options.MoveTimeout
+                        while not self._stopped and humanoid.Health > 0 and not blocked
+                            and not reached and os.clock() < deadline do
+                            if (root.Position - waypoint.Position).Magnitude <= options.ArrivalDistance then
+                                reached = true
+                                break
+                            end
+                            task.wait(0.05)
+                        end
+                        finishedConnection:Disconnect()
+                        if not reached or blocked then
+                            humanoid:MoveTo(root.Position)
+                            pathSucceeded = false
+                            break
+                        end
+                    end
+                    blockedConnection:Disconnect()
+                    self._blockedConnection = nil
+                    path:Destroy()
+                    self._activePath = nil
+                    if self._stopped then return false, "Stopped" end
+                    if pathSucceeded and (root.Position - destination).Magnitude <= options.ArrivalDistance then
+                        humanoid:MoveTo(root.Position)
+                        return true, "Arrived"
+                    end
+                    replans += 1
+                    if replans > options.MaxReplans then
+                        return false, "Maximum path recalculations reached"
+                    end
+                    task.wait(options.ReplanDelay)
+                end
+                humanoid:MoveTo(root.Position)
+                return false, self._stopped and "Stopped" or "Character died"
+            end
+            local groundNavigator = GroundNavigation.new()
             local flightHeld, stickPoint, flightForward, useFlightStick = false, nil, false, false
             local flightCameraBind = "VYREHubFlightCamera"
             local flightForwardBind = "VYREHubFlightForward"
@@ -1216,17 +1419,11 @@ local pages = {
                             restore()
                             return false, "Could not land at the BT entrance before walking inside."
                         end
-                        humanoid:MoveTo(pointPosition)
-                        local walkUntil = os.clock() + 12
-                        while alive() and os.clock() < walkUntil
-                            and (pointPosition - root.Position).Magnitude > 5 do
-                            RunService.Heartbeat:Wait()
-                        end
-                        humanoid:MoveTo(root.Position)
+                        local walked, walkReason = groundNavigator:Navigate(root.Parent, pointPosition)
                         if not alive() then restore(); return false, "cancelled" end
-                        if (pointPosition - root.Position).Magnitude > 8 then
+                        if not walked then
                             restore()
-                            return false, "Could not walk from the BT entrance to the inside staging point."
+                            return false, "Ground navigation failed: " .. tostring(walkReason)
                         end
                         if pointIndex < #points then
                             setFlightForward(true)
@@ -1311,6 +1508,7 @@ local pages = {
             local function stopMainFarm()
                 mainEnabled = false
                 travelToken += 1
+                groundNavigator:Stop()
                 if activeTravelTween then
                     pcall(function() activeTravelTween:Cancel() end)
                     activeTravelTween = nil
@@ -1326,6 +1524,7 @@ local pages = {
                 if not target then return end
                 travelToken += 1
                 local token = travelToken
+                groundNavigator:Stop()
                 if activeTravelTween then pcall(function() activeTravelTween:Cancel() end) end
                 local character = player.Character
                 local root = character and character:FindFirstChild("HumanoidRootPart")
