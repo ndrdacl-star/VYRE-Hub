@@ -1325,14 +1325,18 @@ local pages = {
                             -- Approach the 100K BT entrance before entering the training pad.
                             routePoints = {Vector3.new(1560, 254, 2226)}
                         elseif target[1] == "1B BT" then
+                            -- Fly to the outside entrance, land, then walk through
+                            -- the gray door to the inside staging coordinate.
                             routePoints = {
                                 Vector3.new(-238, 291, 927),
-                                Vector3.new(-246, 291, 962),
+                                {position = Vector3.new(-246, 291, 962), mode = "walk"},
                             }
                         elseif target[1] == "100B BT" or target[1] == "10T BT" then
+                            -- These tiers use their own outside entrance, then the
+                            -- same inside staging point beyond the gray door.
                             routePoints = {
                                 Vector3.new(-264, 287, 980),
-                                Vector3.new(-246, 291, 962),
+                                {position = Vector3.new(-246, 291, 962), mode = "walk"},
                             }
                         end
                     end
