@@ -1103,6 +1103,7 @@ local pages = {
                     return false, "Game flight did not activate. Make sure the in-game flight ability is unlocked."
                 end
 
+                cam = workspace.CurrentCamera or cam
                 cam.CameraType = Enum.CameraType.Scriptable
                 cam.CameraSubject = nil
                 flightHeld = UserInputService.KeyboardEnabled
@@ -1154,17 +1155,29 @@ local pages = {
                 local liftUntil = os.clock() + 1.7
                 local bestDistance, progressAt = math.huge, os.clock()
                 RunService:UnbindFromRenderStep(flightCameraBind)
-                RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Camera.Value + 1, function(dt)
-                    if not alive() then return end
-                    updateHalfSpeedThrottle()
-                    if os.clock() >= liftUntil then
-                        local delta = currentTarget - root.Position
-                        if delta.Magnitude > 0.1 then targetAim = delta.Unit end
-                        aim = aim:Lerp(targetAim, math.min(1, dt * 7))
+                -- Bind after Roblox's camera step and reacquire CurrentCamera each
+                -- frame. Never let a stale camera reference strand the POV behind.
+                RunService:BindToRenderStep(flightCameraBind, Enum.RenderPriority.Last.Value, function(dt)
+                    if not root or not root.Parent then return end
+                    local liveCamera = workspace.CurrentCamera
+                    if liveCamera then
+                        if liveCamera ~= cam then
+                            cam = liveCamera
+                            cam.CameraType = Enum.CameraType.Scriptable
+                            cam.CameraSubject = nil
+                        end
+                        if alive() then updateHalfSpeedThrottle() end
+                        if os.clock() >= liftUntil and alive() then
+                            local delta = currentTarget - root.Position
+                            if delta.Magnitude > 0.1 then targetAim = delta.Unit end
+                            aim = aim:Lerp(targetAim, math.min(1, dt * 7))
+                        end
+                        if aim.Magnitude > 0.01 then aim = aim.Unit end
+                        local cameraPosition = root.Position - aim * 16 + Vector3.new(0, 3, 0)
+                        liveCamera.CameraType = Enum.CameraType.Scriptable
+                        liveCamera.CameraSubject = nil
+                        liveCamera.CFrame = CFrame.lookAt(cameraPosition, cameraPosition + aim)
                     end
-                    if aim.Magnitude > 0.01 then aim = aim.Unit end
-                    local cameraPosition = root.Position - aim * 16 + Vector3.new(0, 3, 0)
-                    cam.CFrame = CFrame.lookAt(cameraPosition, cameraPosition + aim)
                 end)
                 -- Actual in-game flight: climb for 1.7s, then visit every configured
                 -- entrance/intermediate point in order before reaching the farm position.
