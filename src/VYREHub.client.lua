@@ -1380,39 +1380,40 @@ local pages = {
                         and Vector3.new(0, 0, 1) or Vector3.yAxis
                     local right = desired:Cross(referenceUp).Unit
                     local up = right:Cross(desired).Unit
-                    local yawAngles = {0, -25, 25, -45, 45, -65, 65, -90, 90, 125, -125}
-                    local pitchAngles = {0, -20, 20, -38, 38}
+                    local scanAngles = {
+                        {0, 0}, {-30, 0}, {30, 0}, {-55, 0}, {55, 0},
+                        {-80, 0}, {80, 0}, {0, -25}, {0, 25}, {0, -45}, {0, 45},
+                        {-35, -25}, {-35, 25}, {35, -25}, {35, 25},
+                    }
                     local bestDirection, bestScore = desired, -math.huge
-                    for _, yaw in ipairs(yawAngles) do
-                        for _, pitch in ipairs(pitchAngles) do
-                            local yawOffset = math.tan(math.rad(yaw))
-                            local pitchOffset = math.tan(math.rad(pitch))
-                            local candidate = (desired + right * yawOffset + up * pitchOffset).Unit
-                            local hit
-                            local ok, result = pcall(function()
-                                return workspace:Spherecast(
-                                    root.Position, castRadius, candidate * scanDistance, flightRayParams
+                    for _, angles in ipairs(scanAngles) do
+                        local yawOffset = math.tan(math.rad(angles[1]))
+                        local pitchOffset = math.tan(math.rad(angles[2]))
+                        local candidate = (desired + right * yawOffset + up * pitchOffset).Unit
+                        local hit
+                        local ok, result = pcall(function()
+                            return workspace:Spherecast(
+                                root.Position, castRadius, candidate * scanDistance, flightRayParams
+                            )
+                        end)
+                        if ok then
+                            hit = result
+                        else
+                            local rayOk, rayResult = pcall(function()
+                                return workspace:Raycast(
+                                    root.Position, candidate * scanDistance, flightRayParams
                                 )
                             end)
-                            if ok then
-                                hit = result
-                            else
-                                local rayOk, rayResult = pcall(function()
-                                    return workspace:Raycast(
-                                        root.Position, candidate * scanDistance, flightRayParams
-                                    )
-                                end)
-                                if rayOk then hit = rayResult end
-                            end
-                            local clearance = hit and hit.Distance or scanDistance
-                            local alignment = candidate:Dot(desired)
-                            local continuity = candidate:Dot(aim)
-                            local score = alignment * 10 + clearance * 0.12 + continuity * 0.35
-                            if not hit then score += 100 end
-                            if score > bestScore then
-                                bestScore = score
-                                bestDirection = candidate
-                            end
+                            if rayOk then hit = rayResult end
+                        end
+                        local clearance = hit and hit.Distance or scanDistance
+                        local alignment = candidate:Dot(desired)
+                        local continuity = candidate:Dot(aim)
+                        local score = alignment * 10 + clearance * 0.12 + continuity * 0.35
+                        if not hit then score += 100 end
+                        if score > bestScore then
+                            bestScore = score
+                            bestDirection = candidate
                         end
                     end
                     return bestDirection
@@ -1499,7 +1500,7 @@ local pages = {
                         while alive() do
                             if os.clock() >= nextSteeringUpdate then
                                 targetAim = findFlightDirection(pointPosition)
-                                nextSteeringUpdate = os.clock() + 0.12
+                                nextSteeringUpdate = os.clock() + 0.18
                             end
                             local distance = (pointPosition - root.Position).Magnitude
                             local arrivalRadius = pointIndex == #points and 35 or 4
